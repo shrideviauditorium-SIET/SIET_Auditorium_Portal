@@ -9,7 +9,7 @@ with st.spinner("Connecting..."):
     try:
         db.command("ping")
         #MongoDB Atlas Connection Test
-        st.write("Connected")
+        st.write("`Connected`")
     except Exception as exc:
         #st.write(f"MongoDB Atlas: Disconnected ({exc}")
         st.write("Connection Failed!")
