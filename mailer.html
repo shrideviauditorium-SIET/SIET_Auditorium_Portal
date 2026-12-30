@@ -44,8 +44,11 @@
 
 <div class="container">
     <h2>📧 SIET Email</h2>
-    <p>Redirecting to your email application...</p>
+    <p>Automatic email redirection with pre-filled content.</p>
 
+    <button onclick="openEmail()">
+        Open Email Compose
+    </button>
 </div>
 
 <script>
@@ -98,8 +101,6 @@ Thank you.`;
     } else {
         window.open(gmailURL, "_blank");
     }
-    
-window.addEventListener("load", openEmail);
 }
 </script>
 
