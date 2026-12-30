@@ -4,11 +4,13 @@ import re
 import threading
 import streamlit as st
 from database import db
-try:
-    db.command("ping")
-    st.write("MongoDB Atlas: Connected")
-except Exception as exc:
-    st.write(f"MongoDB Atlas: Disconnected ({exc})")
+
+with st.spinner("Connecting..."):
+    try:
+        db.command("ping")
+        st.write("MongoDB Atlas: Connected")
+    except Exception as exc:
+        st.write(f"MongoDB Atlas: Disconnected ({exc})")
 
 bookings_collection = db["bookings"]
 
