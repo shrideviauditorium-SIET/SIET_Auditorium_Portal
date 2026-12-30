@@ -1,0 +1,3239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SIET 3D Central Auditorium | Shridevi Institute of Engineering and Technology</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            sietPlum: '#7E22CE',
+            sietRoyal: '#6B2D6C',
+            sietGold: '#F59E0B',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0B1120;
+      font-family: 'Inter', sans-serif;
+      touch-action: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* Modern Architectural Smoked-Slate & Royal Plum Glassmorphism */
+    .frosted-card {
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.86), rgba(30, 27, 46, 0.88));
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 18px 42px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .frosted-pill {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
+    }
+
+    /* Act 1: Smooth Aerial Drone Glide on Entrance Photo */
+    @keyframes entranceDroneGlide {
+      0%, 100% {
+        transform: scale(1.03) translate3d(0px, 0px, 0px);
+      }
+      50% {
+        transform: scale(1.09) translate3d(0px, -8px, 0px);
+      }
+    }
+
+    .entrance-glide {
+      animation: entranceDroneGlide 14s ease-in-out infinite;
+      transform-origin: 50% 58%;
+      transition: transform 1.05s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.9s ease, filter 0.9s ease;
+    }
+
+    .entrance-zoom-through {
+      animation: none !important;
+      transform-origin: 50% 58%;
+      transform: scale(3.2) !important;
+      filter: brightness(1.35) blur(4px);
+      opacity: 0;
+    }
+
+    @keyframes royalPortalPulse {
+      0%, 100% {
+        transform: translate(-50%, -50%) scale(1);
+        box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55), 0 14px 32px rgba(15, 23, 42, 0.65);
+      }
+      50% {
+        transform: translate(-50%, -50%) scale(1.05);
+        box-shadow: 0 0 0 16px rgba(245, 158, 11, 0), 0 18px 38px rgba(126, 34, 206, 0.55);
+      }
+    }
+
+    .portal-trigger {
+      animation: royalPortalPulse 2.4s infinite ease-in-out;
+    }
+
+    .custom-scroll {
+      touch-action: pan-y;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #0F172A;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        overflow: visible !important;
+        touch-action: auto !important;
+      }
+      #canvas-container,
+      #campusEntrancePortal,
+      #auditoriumHud,
+      #bookingDrawer,
+      #toastStack {
+        display: none !important;
+      }
+      #receiptModal {
+        position: static !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+
+    .frosted-pill{background:rgba(41,37,36,.72)!important;border-color:rgba(251,191,36,.3)!important}
+    @keyframes hudIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+    .hud-in>*{animation:hudIn .8s cubic-bezier(.22,1,.36,1) both}
+    #auditoriumHud{transition:opacity .22s ease,transform .25s ease,visibility 0s linear 0s}
+    #auditoriumHud.hud-hidden{opacity:0!important;visibility:hidden;pointer-events:none!important;transform:translateY(16px);transition:opacity .22s ease,transform .25s ease,visibility 0s linear .25s}
+    #auditoriumHud.hud-hidden *{pointer-events:none!important}
+    .hud-in>*:nth-child(2){animation-delay:.25s}.hud-in>*:nth-child(3){animation-delay:.45s}
+    @keyframes springUp{0%{transform:translateY(100%)}60%{transform:translateY(-2.5%)}100%{transform:none}}
+    .drawer-panel{animation:springUp .6s cubic-bezier(.22,1,.36,1) both}
+    #seatTip{position:fixed;z-index:35;pointer-events:none;transition:opacity .15s}
+    @keyframes sp{to{transform:rotate(360deg)}}
+    .spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:6px}
+    .syncing .spin-ico{display:inline-block;animation:sp .7s linear infinite}
+    .tl-track{position:relative;height:18px;border-radius:9px;background:rgba(16,185,129,.35);overflow:hidden}
+    .tl-track i{position:absolute;top:0;bottom:0}
+    .tl-bk{background:#E11D48}.tl-new{background:#9333EA;box-shadow:inset 0 0 0 1px #FDE047}
+    .tl-buf{background:repeating-linear-gradient(45deg,#F59E0B,#F59E0B 4px,#78350F 4px,#78350F 8px)}
+    #bookedModal{touch-action:none}
+    .bk-pop,#bookedModal{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+    .bk-pop{background:transparent;border:0;box-shadow:none;position:fixed;left:0;top:0;transform-origin:0 0;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;opacity:0;pointer-events:none;will-change:transform,opacity;touch-action:pan-y}
+    .bk-pop .custom-scroll{scrollbar-width:thin;scrollbar-color:#CBD5E1 #F1F5F9}
+    .bk-pop .custom-scroll::-webkit-scrollbar{width:6px}
+    .bk-pop .custom-scroll::-webkit-scrollbar-track{background:rgba(241,245,249,.55);border-radius:9999px}
+    .bk-pop .custom-scroll::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:9999px}
+    .bk-glass{background:rgba(255,255,255,.48);border:1.5px solid rgba(255,255,255,.8);box-shadow:0 8px 24px rgba(15,23,42,.08),inset 0 1px 0 rgba(255,255,255,.9);backdrop-filter:none;-webkit-backdrop-filter:none;transition:background .2s,border-color .2s,box-shadow .2s}
+    .bk-card:hover{background:rgba(255,255,255,.62);border-color:rgba(168,85,247,.55);box-shadow:0 8px 24px rgba(15,23,42,.08),inset 0 1px 0 rgba(255,255,255,.9),0 0 0 1px rgba(245,158,11,.35)}
+    #bookedList{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scroll-behavior:smooth}
+    .bk-pop.wide #bookedList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;align-content:start}
+    .bk-pop.wide #bookedList>*{margin:0!important}.bk-pop.wide #bookedList>:only-child{grid-column:1/-1}
+    .stage-btn{position:relative;pointer-events:auto;display:flex;align-items:center;gap:8px;padding:10px 18px;border-radius:9999px;background:linear-gradient(90deg,#059669,#0D9488,#14B8A6);color:#fff;font:800 12px Inter,sans-serif;border:1px solid #6EE7B7;white-space:nowrap;cursor:pointer;box-shadow:0 0 18px rgba(52,211,153,.55);transition:transform .25s cubic-bezier(.22,1,.36,1)}
+    .stage-btn:hover{transform:scale(1.07)}.stage-btn:active{transform:scale(.95)}
+    .stage-btn .ring{position:absolute;inset:0;border:2px solid #34D399;border-radius:9999px;pointer-events:none;animation:ringPulse 2.2s ease-out infinite}
+    .stage-btn .r2{animation-delay:1.1s}
+    @keyframes ringPulse{0%{transform:scale(1);opacity:.75}100%{transform:scale(1.35,1.9);opacity:0}}
+    .stage-btn .spk{position:absolute;width:5px;height:5px;border-radius:50%;background:#FDE68A;box-shadow:0 0 6px #FDE68A;opacity:0;pointer-events:none;animation:sparkle 2.4s ease-in infinite}
+    @keyframes sparkle{0%{transform:translateY(6px) scale(.4);opacity:0}30%{opacity:1}100%{transform:translateY(-26px) scale(1);opacity:0}}
+    .view-pill.active{border-color:#FBBF24!important;color:#FCD34D!important}
+    .frosted-card{background:linear-gradient(145deg,rgba(41,37,36,.9),rgba(72,38,62,.88))!important;border-color:rgba(251,191,36,.38)!important;border-radius:22px!important}
+  </style>
+</head>
+<body class="text-slate-100 antialiased">
+
+  <!-- Fullscreen Modern Architectural 3D Auditorium Viewport -->
+  <div id="canvas-container"></div>
+
+  <div id="seatTip" class="hidden px-3 py-2 rounded-xl bg-slate-900/95 border border-amber-400/40 text-xs text-white shadow-xl max-w-[240px]"></div>
+  <!-- Minimalist Toast Notification Stack -->
+  <div id="toastStack" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-sm px-4"></div>
+
+  <!-- ==================== ACT 1: COLLEGE ENTRANCE PHOTO PORTAL (clg_front.jpeg) ==================== -->
+  <div id="campusEntrancePortal" class="fixed inset-0 z-20 overflow-hidden bg-slate-950 transition-opacity duration-700">
+    <!-- Uploaded Shridevi Entrance Photo -->
+    <img
+      id="campusEntranceImg"
+      src="clg_front.jpeg"
+      alt="Shridevi Institute of Engineering and Technology Main Entrance"
+      class="w-full h-full object-cover object-center entrance-glide select-none"
+      onerror="this.style.display='none'; document.getElementById('campusModernFallback').classList.remove('hidden');"
+    />
+
+    <!-- Modern Architectural Fallback if clg_front.jpeg isn't in the same directory -->
+    <div
+      id="campusModernFallback"
+      class="hidden w-full h-full relative bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-950 flex flex-col items-center justify-center p-6 text-center entrance-glide"
+    >
+      <div class="w-full max-w-md rounded-3xl border border-amber-400/30 bg-slate-900/90 backdrop-blur-md p-6 shadow-2xl">
+        <span class="inline-block px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30 text-[10px] font-extrabold uppercase tracking-widest">
+          Sri Shridevi Charitable Trust (R.)
+        </span>
+        <h2 class="text-base sm:text-lg font-black text-white mt-2.5">
+          SHRIDEVI INSTITUTE OF ENGINEERING &amp; TECHNOLOGY
+        </h2>
+        <p class="text-xs text-slate-300 mt-0.5">Sira Road, Tumakuru &bull; Main Entrance &amp; Fountain Plaza</p>
+        <div class="mt-5 mx-auto w-48 h-36 rounded-t-2xl bg-slate-800/80 border-2 border-amber-400/40 flex flex-col items-center justify-end pb-4 shadow-inner">
+          <div class="w-28 h-20 rounded-t-xl border border-purple-400/40 bg-gradient-to-t from-purple-950 to-slate-900 flex items-center justify-center text-[10px] font-black text-amber-300 tracking-wider">
+            MAIN GLASS DOORS
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Single Minimalist Top-Left Institutional Pill -->
+    <div class="absolute top-3 left-3 z-30">
+      <div class="frosted-pill rounded-full px-3.5 py-2 flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span class="text-xs font-extrabold tracking-tight text-white">SIET Campus</span>
+      </div>
+    </div>
+
+    <!-- Royal Plum & Champagne Gold Pulsing Portal Button Over Main Glass Doors Behind Fountain -->
+    <button
+      type="button"
+      id="entranceDoorPortalBtn"
+      style="left: 48%; top: 70%;"
+      class="portal-trigger absolute z-30 px-5 py-3 rounded-full bg-gradient-to-r from-purple-800 via-fuchsia-800 to-amber-600 hover:from-purple-700 hover:to-amber-500 border border-amber-300/70 text-white flex items-center gap-2 cursor-pointer active:scale-95 transition-transform"
+      aria-label="Enter Auditorium"
+    >
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+      <span class="text-xs sm:text-sm font-black tracking-tight whitespace-nowrap drop-shadow">Enter Auditorium &rarr;</span>
+    </button>
+
+    <!-- Discreet Bottom-Left File Picker Fallback for clg_front.jpeg -->
+    <div class="absolute bottom-3 left-3 z-30">
+      <label
+        for="campusPhotoFileInput"
+        class="frosted-pill min-h-[36px] px-3 rounded-full text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer inline-flex items-center gap-1.5 transition"
+        title="Select clg_front.jpeg if running outside local folder"
+      >
+        <span>Load College Photo (clg_front.jpeg)</span>
+      </label>
+      <input type="file" id="campusPhotoFileInput" accept="image/*" class="hidden" />
+    </div>
+  </div>
+
+  <!-- ==================== ACT 2: MODERN ARCHITECTURAL 3D AUDITORIUM HUD ==================== -->
+  <div id="auditoriumHud" class="hidden fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-3 sm:p-4">
+
+    <!-- Minimal Top Row: Campus Entrance Return Pill (Left) + Month Switcher & Reset View (Right) -->
+    <div class="flex items-center justify-between gap-2">
+      <button
+        type="button"
+        id="btnBackToCampus"
+        class="pointer-events-auto frosted-pill min-h-[42px] px-3.5 rounded-full text-xs font-extrabold text-slate-100 hover:text-white hover:border-amber-400/50 active:scale-95 transition flex items-center gap-1.5"
+      >
+        <span class="text-amber-400">&larr;</span>
+        <span>Campus Entrance</span>
+      </button>
+
+      <div class="pointer-events-auto flex items-center gap-1.5">
+        <button type="button" id="btnBookedHud" class="frosted-pill min-h-[42px] px-3.5 rounded-full text-xs font-extrabold text-slate-100 hover:text-emerald-300 hover:border-emerald-400/60 active:scale-95 transition flex items-center gap-1.5">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          <span class="hidden sm:inline">Booked Dates</span><span class="sm:hidden">Schedule</span>
+        </button>
+        <!-- Quick Month Switcher Pill -->
+        <div class="frosted-pill min-h-[42px] px-1.5 rounded-full flex items-center gap-1">
+          <button
+            type="button"
+            id="btnPrevMonth"
+            class="w-8 h-8 rounded-full hover:bg-white/10 active:scale-90 text-sm font-black text-amber-300 flex items-center justify-center"
+            aria-label="Previous Month"
+          >
+            &lsaquo;
+          </button>
+          <span id="topMonthLabel" class="text-xs font-extrabold text-white px-1.5 min-w-[78px] text-center">
+            Dec 2026
+          </span>
+          <button
+            type="button"
+            id="btnNextMonth"
+            class="w-8 h-8 rounded-full hover:bg-white/10 active:scale-90 text-sm font-black text-amber-300 flex items-center justify-center"
+            aria-label="Next Month"
+          >
+            &rsaquo;
+          </button>
+        </div>
+
+        <!-- Reset Camera View Pill -->
+        <button
+          type="button"
+          id="btnResetCamera"
+          class="frosted-pill min-h-[42px] px-3 rounded-full text-xs font-bold text-slate-200 hover:text-amber-300 hover:border-amber-400/40 active:scale-95 transition hidden sm:inline-flex items-center"
+        >
+          Reset View
+        </button>
+      </div>
+    </div>
+
+    <!-- Camera views + Sync -->
+    <div class="pointer-events-auto absolute right-3 sm:right-4 top-[64px] flex flex-col gap-1.5 items-end">
+      <button type="button" data-view="overview" class="view-pill active frosted-pill min-h-[36px] px-3 rounded-full text-[11px] font-bold text-slate-200 active:scale-95 transition">Overview</button>
+      <button type="button" data-view="stage" class="view-pill frosted-pill min-h-[36px] px-3 rounded-full text-[11px] font-bold text-slate-200 active:scale-95 transition">Stage View</button>
+      <button type="button" data-view="podium" class="view-pill frosted-pill min-h-[36px] px-3 rounded-full text-[11px] font-bold text-slate-200 active:scale-95 transition">Podium View</button>
+      <button type="button" id="btnSync" class="frosted-pill min-h-[36px] px-3 rounded-full text-[11px] font-bold text-amber-300 active:scale-95 transition"><span class="spin-ico">&#10227;</span> Sync</button>
+      <button type="button" id="btnLogin" class="frosted-pill min-h-[36px] px-3 rounded-full text-[11px] font-bold text-amber-300 active:scale-95 transition">Login</button>
+      <!--
+      <button type="button" id="btnAdmin" class="frosted-pill min-h-[36px] px-3 rounded-full text-[11px] font-bold text-amber-300 active:scale-95 transition">Admin</button>
+    -->
+</div>
+
+<style>
+  #adminLoginModal.is-hidden {
+    display: none !important;
+  }
+  #adminLoginModal,
+  #adminLoginModal * {
+    pointer-events: auto;
+  }
+</style>
+
+<div id="adminLoginModal" class="is-hidden fixed bottom-4 left-4 z-[2147483647] w-full max-w-sm rounded-2xl bg-slate-900/95 border border-slate-700 p-5 text-slate-100 shadow-2xl backdrop-blur-md">
+  <div class="flex items-center justify-between mb-3">
+    <h2 class="text-sm font-bold text-amber-300">Admin login</h2>
+    <button type="button" id="adminCloseBtn" class="text-slate-400 hover:text-white text-sm px-2 py-1">✕</button>
+  </div>
+
+  <form id="adminLoginForm" class="space-y-3" novalidate>
+    <div>
+      <label for="adminEmail" class="block text-xs text-slate-300 mb-1">Email</label>
+      <input id="adminEmail" type="email" autocomplete="username" placeholder="admin@college.edu"
+        class="w-full min-h-[40px] px-3 rounded-lg bg-slate-800 border border-slate-600 text-xs text-white focus:outline-none focus:border-amber-400" />
+    </div>
+
+    <div>
+      <label for="adminPin" class="block text-xs text-slate-300 mb-1">PIN</label>
+      <input id="adminPin" type="password" autocomplete="current-password" placeholder="Enter Password"
+        class="w-full min-h-[40px] px-3 rounded-lg bg-slate-800 border border-slate-600 text-xs text-white focus:outline-none focus:border-amber-400" />
+    </div>
+
+    <p id="adminLoginError" class="hidden text-xs text-rose-400 bg-rose-950/50 border border-rose-800/60 rounded-lg px-3 py-2"></p>
+
+    <div class="flex justify-end gap-2 pt-1">
+      <button type="button" id="adminCancelBtn" class="min-h-[38px] px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold">Cancel</button>
+      <button type="submit" id="adminSubmitBtn" class="min-h-[38px] px-4 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold">Sign in</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(() => {
+  const byId = (id) => document.getElementById(id);
+  const REGISTRATIONS_URL = "./registrations.json";
+  window.adminSession = window.adminSession || null;
+
+  function hideCalendarTooltip() {
+    const tip =
+      byId("calTooltip") ||
+      byId("tooltip") ||
+      document.querySelector(".cal-tooltip, [data-cal-tooltip]");
+    if (!tip) return;
+    tip.classList.add("hidden");
+    tip.style.display = "none";
+  }
+
+  function setAdminError(message) {
+    const el = byId("adminLoginError");
+    if (!el) return;
+    if (!message) {
+      el.textContent = "";
+      el.classList.add("hidden");
+      return;
+    }
+    el.textContent = message;
+    el.classList.remove("hidden");
+  }
+
+  function openAdminLoginModal() {
+    const modal = byId("adminLoginModal");
+    if (!modal) return;
+    hideCalendarTooltip();
+    setAdminError("");
+    byId("adminLoginForm")?.reset();
+    const emailEl = byId("adminEmail");
+    const pinEl = byId("adminPin");
+    if (emailEl) { emailEl.disabled = false; emailEl.readOnly = false; }
+    if (pinEl) { pinEl.disabled = false; pinEl.readOnly = false; }
+    modal.classList.remove("hidden", "is-hidden");
+    modal.style.display = "block";
+    requestAnimationFrame(() => emailEl?.focus());
+  }
+
+  function closeAdminLoginModal() {
+    const modal = byId("adminLoginModal");
+    if (!modal) return;
+    setAdminError("");
+    modal.classList.add("hidden", "is-hidden");
+    modal.style.display = "none";
+  }
+
+  function normalizeRegistrationsPayload(data) {
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray(data.registrations)) return data.registrations;
+    return [];
+  }
+
+  async function verifyAdminCredentials(email, pin) {
+    const res = await fetch(REGISTRATIONS_URL, { cache: "no-store" });
+    if (!res.ok) throw new Error(`Could not load registrations (${res.status}).`);
+
+    const records = normalizeRegistrationsPayload(await res.json());
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPin = pin.trim();
+
+    const adminAccounts = records.filter(
+      (entry) => entry && String(entry.inst || "").trim().toLowerCase() === "admin"
+    );
+
+    const matched = adminAccounts.find((entry) => {
+      const entryEmail = String(entry.email || "").trim().toLowerCase();
+      const entryPin = String(entry.pin ?? entry.password ?? "").trim();
+      return entryEmail === normalizedEmail && entryPin === normalizedPin;
+    });
+
+    if (!matched) {
+      const emailExistsAsOtherRole = records.some(
+        (entry) => entry && String(entry.email || "").trim().toLowerCase() === normalizedEmail
+      );
+      return {
+        ok: false,
+        reason: emailExistsAsOtherRole
+          ? "This account is not registered as Admin."
+          : "Invalid admin email or PIN.",
+      };
+    }
+
+    return { ok: true, user: matched };
+  }
+
+  const modal = byId("adminLoginModal");
+  const form = byId("adminLoginForm");
+  const cancelBtn = byId("adminCancelBtn");
+  const closeBtn = byId("adminCloseBtn");
+  const submitBtn = byId("adminSubmitBtn");
+
+  // Keep global canvas/calendar key & pointer listeners from hijacking modal typing/clicks
+  ["keydown", "keyup", "keypress", "pointerdown", "mousedown"].forEach((evtName) => {
+    modal?.addEventListener(evtName, (e) => {
+      e.stopPropagation();
+    });
+  });
+
+  closeAdminLoginModal();
+
+  byId("btnAdmin")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const isOpen = modal && !modal.classList.contains("is-hidden");
+    if (isOpen) closeAdminLoginModal();
+    else openAdminLoginModal();
+  });
+
+  closeBtn?.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    closeAdminLoginModal();
+  });
+
+  cancelBtn?.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    closeAdminLoginModal();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && modal && !modal.classList.contains("is-hidden")) {
+      closeAdminLoginModal();
+    }
+  });
+
+  async function handleAdminSignIn(e) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    setAdminError("");
+
+    const email = (byId("adminEmail")?.value || "").trim();
+    const pin = (byId("adminPin")?.value || "").trim();
+
+    if (!email && !pin) return setAdminError("Enter both admin email and PIN.");
+    if (!email) return setAdminError("Admin email is required.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setAdminError("Enter a valid email address.");
+    if (!pin) return setAdminError("Admin PIN is required.");
+
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      const result = await verifyAdminCredentials(email, pin);
+      if (!result.ok) return setAdminError(result.reason);
+
+      window.adminSession = {
+        email: result.user.email,
+        inst: "Admin",
+        name: result.user.name || result.user.coordinatorName || "Admin",
+      };
+
+      closeAdminLoginModal();
+      if (typeof showToast === "function") {
+        showToast(`Signed in as ${window.adminSession.name}`, "success");
+      }
+      if (typeof openAdminPanel === "function") {
+        openAdminPanel();
+      }
+    } catch (err) {
+      setAdminError(err?.message || "Unable to verify admin credentials.");
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  }
+
+  form?.addEventListener("submit", handleAdminSignIn);
+  submitBtn?.addEventListener("click", (e) => {
+    if (form) return; // let submit fire once
+    handleAdminSignIn(e);
+  });
+
+  byId("btnLogin")?.addEventListener("click", () => {
+    window.open("https://sietauditorium.streamlit.app/", "_blank", "noopener,noreferrer");
+  });
+})();
+const ADMIN_SESSION_KEY = "siet_admin_session_v1";
+
+function setAdminSession(user) {
+  const session = {
+    email: String(user.email || "").trim().toLowerCase(),
+    inst: "Admin",
+    name: user.name || user.coordinatorName || "Admin",
+  };
+  window.adminSession = session;
+  sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(session));
+}
+
+function getAdminSession() {
+  if (window.adminSession?.inst === "Admin") return window.adminSession;
+  try {
+    const raw = sessionStorage.getItem(ADMIN_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.inst === "Admin" && parsed?.email) {
+      window.adminSession = parsed;
+      return parsed;
+    }
+  } catch (_) {}
+  return null;
+}
+</script>
+
+    <!-- Compact Modern Smoked-Slate & Royal Plum Bottom Booking Dock -->
+    <div class="pointer-events-auto frosted-card rounded-2xl p-3 sm:p-3.5 max-w-xl w-full mx-auto space-y-2.5">
+      <!-- Legend & Mobile Reset -->
+      <div class="flex items-center justify-between text-[11px] font-bold text-slate-300 px-0.5">
+        <div class="flex items-center gap-3">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-sm bg-emerald-500 shadow-xs shadow-emerald-400/50"></span> Free Seat
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-sm bg-blue-600 shadow-xs shadow-blue-400/50"></span> Booked
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-sm bg-amber-500 shadow-xs shadow-amber-400/50"></span> Pending
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-sm bg-rose-600 shadow-xs shadow-rose-500/50"></span> Sunday
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-sm bg-purple-600 border border-amber-400"></span> Selected
+          </span>
+        </div>
+        <button
+          type="button"
+          id="btnMobileResetView"
+          class="sm:hidden text-[11px] font-extrabold text-amber-400 underline"
+        >
+          Reset View
+        </button>
+      </div>
+
+      <!-- Selected Date Info + Standout Gradient Action Button -->
+      <div class="flex items-center justify-between gap-3 pt-1.5 border-t border-white/10">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="dockSelectedDate" class="text-sm sm:text-base font-black text-white truncate">
+              Fri, 11 Dec 2026
+            </span>
+            <span
+              id="dockStatusBadge"
+              class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 shrink-0"
+            >
+              Available
+            </span>
+          </div>
+          <p id="dockEventSummary" class="text-xs text-slate-300 truncate mt-0.5">
+            Tap any numbered seat in 3D to select date &bull; Hall free all day
+          </p>
+        </div>
+
+        <button
+          type="button"
+          id="btnOpenBookDrawer"
+          class="min-h-[44px] px-4 sm:px-5 rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-700 to-amber-600 hover:from-purple-600 hover:to-amber-500 border border-amber-300/40 active:scale-95 text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-purple-950/50 transition shrink-0"
+        >
+          Book Hall
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE-UP AUTHORIZED BOOKING DRAWER ==================== -->
+  <div
+    id="bookingDrawer"
+    style="touch-action: pan-y;"
+    class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+  >
+    <div class="drawer-panel bg-slate-900 w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 border border-white/15 shadow-2xl max-h-[92vh] overflow-y-auto custom-scroll text-slate-100">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-white/10">
+        <div>
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Authorized Instant Request</span>
+          <h2 class="text-lg font-black text-white mt-0.5">Book SIET Central Auditorium</h2>
+          <p class="text-[11px] text-slate-400">500-Seat Central Hall &bull; 30-min cleanup buffer enforced</p>
+        </div>
+        <button
+          type="button"
+          id="closeDrawerBtn"
+          class="min-w-[40px] min-h-[40px] rounded-xl text-slate-400 hover:text-white hover:bg-white/10 text-2xl leading-none flex items-center justify-center"
+        >
+          &times;
+        </button>
+      </div>
+
+      <!-- Existing Bookings on Selected Date (if any) -->
+      <div id="drawerExistingList" class="hidden mt-3 p-3 rounded-xl bg-slate-800/80 border border-white/10 text-xs space-y-1"></div>
+
+      <!-- Validation / Conflict Alert -->
+      <div id="drawerErrorBox" class="hidden mt-3 p-3 rounded-xl bg-rose-950/90 border border-rose-500/40 text-rose-200 text-xs font-semibold"></div>
+
+      <div id="drawerTimeline" class="mt-3"></div>
+
+      <form id="bookingForm" class="mt-4 space-y-3.5">
+        <!-- Coordinator Authorization -->
+        <div class="p-3 rounded-2xl bg-purple-950/50 border border-amber-400/30 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">Coordinator Verification</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div class="sm:col-span-2">
+              <input
+                type="email"
+                id="inpCoordEmail"
+                required
+                placeholder="Authorized Email (e.g. hod.cse@siet.edu.in)"
+                class="w-full min-h-[42px] px-3 rounded-xl bg-slate-950/80 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-amber-400"
+              />
+            </div>
+            <div>
+              <input
+                type="password"
+                id="inpDeptPin"
+                required
+                minlength="6"
+                inputmode="numeric"
+                placeholder="Password"
+                class="w-full min-h-[42px] px-3 rounded-xl bg-slate-950/80 border border-white/15 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-amber-400"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Event Title -->
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">Event / Program Title *</label>
+          <input
+            type="text"
+            id="inpEventTitle"
+            required
+            placeholder="e.g., National Tech Symposium / Department Orientation"
+            class="w-full min-h-[42px] px-3.5 rounded-xl bg-slate-950/80 border border-white/15 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-400"
+          />
+        </div>
+
+        <!-- Department & Faculty Coordinator -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">Department / Club *</label>
+            <select
+              id="inpDept"
+              required
+              class="w-full min-h-[42px] px-3 rounded-xl bg-slate-950/80 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-400"
+            >
+              <option value="CSE">Computer Science (CSE)</option>
+              <option value="ISE">Information Science (ISE)</option>
+              <option value="ECE">Electronics &amp; Comm. (ECE)</option>
+              <option value="EEE">Electrical &amp; Electronics (EEE)</option>
+              <option value="ME">Mechanical Engg. (ME)</option>
+              <option value="Civil">Civil Engineering</option>
+              <option value="MBA">MBA / Management</option>
+              <option value="Cultural Club">Cultural Club</option>
+              <option value="Admin">Principal / Admin Office</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">Coordinator Name *</label>
+            <input
+              type="text"
+              id="inpCoordName"
+              required
+              placeholder="Prof. Name"
+              class="w-full min-h-[42px] px-3.5 rounded-xl bg-slate-950/80 border border-white/15 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-400"
+            />
+          </div>
+        </div>
+
+        <!-- Date & Time Slot -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">Event Date *</label>
+            <input
+              type="date"
+              id="inpEventDate"
+              required
+              class="w-full min-h-[42px] px-3 rounded-xl bg-slate-950/80 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">Start Time *</label>
+            <select
+              id="inpStartTime"
+              required
+              class="w-full min-h-[42px] px-3 rounded-xl bg-slate-950/80 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
+            ></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">End Time *</label>
+            <select
+              id="inpEndTime"
+              required
+              class="w-full min-h-[42px] px-3 rounded-xl bg-slate-950/80 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
+            ></select>
+          </div>
+        </div>
+
+        <!-- Phone & Expected Attendees -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">Coordinator Phone *</label>
+            <input
+              type="tel"
+              id="inpCoordPhone"
+              required
+              placeholder="98450 XXXXX"
+              class="w-full min-h-[42px] px-3.5 rounded-xl bg-slate-950/80 border border-white/15 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-400"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">Expected Attendees</label>
+            <input
+              type="number"
+              id="inpAttendees"
+              min="10"
+              max="500"
+              value="250"
+              class="w-full min-h-[42px] px-3.5 rounded-xl bg-slate-950/80 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-400"
+            />
+          </div>
+        </div>
+
+        <!-- Equipment Toggles -->
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1.5">Auditorium Equipment Checklist</label>
+          <div class="flex flex-wrap gap-2">
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer">
+              <input type="checkbox" id="chkProjector" checked class="accent-amber-500" /> 4K Projector
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer">
+              <input type="checkbox" id="chkSound" checked class="accent-amber-500" /> Dolby Sound
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer">
+              <input type="checkbox" id="chkAc" checked class="accent-amber-500" /> Central AC
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer">
+              <input type="checkbox" id="chkMics" checked class="accent-amber-500" /> Cordless Mics
+            </label>
+          </div>
+        </div>
+
+        <!-- Form Actions -->
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-white/10">
+          <button
+            type="button"
+            id="cancelDrawerBtn"
+            class="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            id="submitBookingBtn"
+            class="min-h-[44px] px-5 rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-700 to-amber-600 hover:from-purple-600 hover:to-amber-500 text-white text-xs sm:text-sm font-extrabold shadow-lg active:scale-95 transition"
+            onclick="openEmail()"
+          >
+            Confirm Booking
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== BOOKED DATES & TIMINGS MODAL ==================== -->
+  <div id="bookedModal" class="hidden fixed inset-0 z-[45]">
+    <!-- Lives inside the 3D LED screen: position/size are driven every frame by syncScheduleToScreen() -->
+    <div id="bkPanel" class="bk-pop text-slate-800">
+      <div class="shrink-0 px-4 py-2 text-center text-[10px] font-extrabold tracking-wider" style="color:#581C87;background:linear-gradient(90deg,rgba(243,232,255,.85),rgba(254,243,199,.85));border-bottom:1px solid rgba(217,119,6,.25)">SHRIDEVI INSTITUTE OF ENGINEERING &amp; TECHNOLOGY &bull; TUMAKURU</div>
+      <div class="flex flex-col flex-1 min-h-0 px-4 pb-4 pt-2">
+        <div class="flex items-start justify-between gap-3 pb-3 border-b border-white/60">
+          <div>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-600">Confirmed Schedule</span>
+            <h2 class="text-lg font-black text-slate-900 mt-0.5">Booked Dates &amp; Timings</h2>
+          </div>
+          <button type="button" id="closeBookedModal" class="min-w-[40px] min-h-[40px] rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 text-2xl leading-none">&times;</button>
+        </div>
+        <div class="flex items-center justify-between gap-2 mt-3">
+          <div class="inline-flex p-0.5 rounded-full bk-glass">
+            <button type="button" id="bkUp">Upcoming</button><button type="button" id="bkAll">All</button>
+          </div>
+          <select id="bkMonth" class="min-h-[36px] px-3 rounded-xl bk-glass text-xs text-slate-800 focus:outline-none focus:border-emerald-500"></select>
+        </div>
+        <div id="bookedList" class="mt-3 space-y-2.5 overflow-y-auto custom-scroll pr-1 flex-1 min-h-0"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PRINTABLE RECEIPT & WHATSAPP SHARE MODAL ==================== -->
+  <div
+    id="receiptModal"
+    style="touch-action: pan-y;"
+    class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+  >
+    <div class="bg-white text-slate-900 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200">
+      <div class="bg-gradient-to-r from-purple-900 via-fuchsia-900 to-amber-700 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <span class="text-[10px] font-extrabold uppercase tracking-widest text-amber-300">Official Request Receipt</span>
+          <h3 class="text-base font-black leading-tight mt-0.5">SIET Central Auditorium</h3>
+          <p class="text-[11px] text-purple-100">Shridevi Institute of Engineering &amp; Technology, Tumakuru</p>
+        </div>
+        <button type="button" id="closeReceiptModal" class="no-print min-w-[38px] min-h-[38px] text-white/80 hover:text-white text-2xl font-bold">
+          &times;
+        </button>
+      </div>
+
+      <div id="receiptBody" class="p-5 space-y-2.5 text-xs"></div>
+      <div id="cancelRow" class="no-print px-5 pb-3 flex gap-2 items-center">
+        <input id="rcptEmail" type="email" placeholder="Email" class="flex-1 min-h-[38px] px-2.5 rounded-lg border border-slate-300 text-xs" />
+        <input id="rcptPin" type="password" minlength="6" inputmode="numeric" placeholder="Password" class="w-20 min-h-[38px] px-2.5 rounded-lg border border-slate-300 text-xs" />
+        <button id="rcptCancelBtn" type="button" class="min-h-[38px] px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Cancel booking</button>
+        <button id="rcptConfirmBtn" type="button"
+          class="no-print hidden min-h-[38px] px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+          Confirm booking
+        </button>
+      </div>
+
+      <div class="no-print px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <a
+          id="whatsappShareLink"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="flex-1 min-h-[44px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm"
+        >
+          <span>Share on WhatsApp</span>
+        </a>
+        <button
+          type="button"
+          id="rcptPrintBtn"
+          class="min-h-[44px] px-3.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold"
+        >
+          Print / PDF
+        </button>
+        <button
+          type="button"
+          id="rcptDoneBtn"
+          class="min-h-[44px] px-3.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold"
+        >
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    function getTodayISO() {
+      const now = new Date();
+      const offsetMs = now.getTimezoneOffset() * 60_000;
+      return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
+    }
+    const BOOKING_JSON_URL = "./booking.json";
+    async function verifyRegistrationCredentials(email, pin) {
+      const cleanEmail = (email || "").trim().toLowerCase();
+      const cleanSecret = (pin || "").trim();
+      if (!cleanEmail || !cleanSecret) {
+        return { ok: false, reason: "Please enter your registered email and password/PIN." };
+      }
+    
+      let hashHex = "";
+      try {
+        hashHex = await sha256Hex(cleanSecret);
+      } catch {
+        hashHex = "";
+      }
+    
+      let regFileLoaded = false;
+      try {
+        const res = await fetch("./registrations.json", { cache: "no-store" });
+        if (res.ok) {
+          const rawText = await res.text();
+          const data = JSON.parse(rawText);
+          const users = Array.isArray(data)
+            ? data
+            : (Array.isArray(data?.users) ? data.users : (Array.isArray(data?.registrations) ? data.registrations : []));
+          regFileLoaded = true;
+        
+          const matched = users.find((u) => {
+            if (!u || typeof u !== "object") return false;
+            const uEmail = String(u.email || "").trim().toLowerCase();
+            if (uEmail !== cleanEmail) return false;
+            const plainMatch = String(u.password ?? u.pin ?? "").trim() === cleanSecret;
+            const hashMatch =
+              Boolean(hashHex) &&
+              String(u.password_hash || "").trim().toLowerCase() === hashHex.toLowerCase();
+            return plainMatch || hashMatch;
+          });
+        
+          if (matched) return { ok: true, user: matched };
+          return { ok: false, reason: "Invalid email or password in registrations.json." };
+        }
+      } catch (err) {
+        console.error("Registration check failed:", err);
+      }
+    
+      if (!regFileLoaded && DEMO_PINS.has(cleanSecret) && cleanEmail.includes("@")) {
+        return { ok: true };
+      }
+      return { ok: false, reason: "Unable to verify credentials from registrations.json." };
+    }
+function openEmail() {
+
+    const bookingDetails = {
+        inpEventTitle: document.getElementById("inpEventTitle").value,
+        inpDept: document.getElementById("inpDept").value,
+        inpCoordName: document.getElementById("inpCoordName").value,
+        inpCoordPhone: document.getElementById("inpCoordPhone").value,
+        inpEventDate: document.getElementById("inpEventDate").value,
+        inpStartTime: document.getElementById("inpStartTime").value,
+        inpEndTime: document.getElementById("inpEndTime").value,
+        inpAttendees: document.getElementById("inpAttendees").value,
+
+        projector: document.getElementById("chkProjector").checked,
+        sound: document.getElementById("chkSound").checked,
+        ac: document.getElementById("chkAc").checked,
+        mics: document.getElementById("chkMics").checked
+    };
+
+    console.log("Booking Details:", bookingDetails);
+
+    sessionStorage.setItem(
+        "bookingDetails",
+        JSON.stringify(bookingDetails)
+    );
+
+    window.location.href = "./mailer.html";
+}
+function openEmail1() {
+
+    const recipient = "admin@example.com";
+
+    const subject =
+        `[Auditorium Booking CONFIRMED] ${booking.title}`;
+
+
+    const body = `Dear SIET Administrator,
+    A new auditorium booking request has been submitted.
+
+Booking Details:
+-------------------------
+Booking ID: ${booking.id}
+Event: ${booking.title}
+Department: ${booking.department}
+Date: ${booking.date}
+Time: ${booking.startTime} - ${booking.endTime}
+
+Status: PENDING
+
+Please review the booking request.
+Thank you.`;
+
+const gmailURL =
+        "https://mail.google.com/mail/?view=cm&fs=1" +
+        "&to=" + encodeURIComponent(recipient) +
+        "&su=" + encodeURIComponent(subject) +
+        "&body=" + encodeURIComponent(body);
+
+    const mailtoURL =
+        "mailto:" + recipient +
+        "?subject=" + encodeURIComponent(subject) +
+        "&body=" + encodeURIComponent(body);
+
+    const isMobile =
+        /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+    if (isMobile) {
+        window.location.href = mailtoURL;
+    } else {
+        window.open(gmailURL, "_blank");
+    }
+}
+
+    (function () {
+      // Optional Google Apps Script Endpoint for Google Sheets + Google Calendar sync
+      const APPS_SCRIPT_URL = "";
+      const STORAGE_KEY = "siet_modern_arch_3d_auditorium_v1";
+      const CAMPUS_PHOTO_KEY = "siet_entrance_photo_data_v1";
+      const BUFFER_MINS = 30;
+
+      function toISODate(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+        const d = String(dateObj.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+
+      function addDays(baseDate, offset) {
+        return toISODate(new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + offset));
+      }
+
+      const todayObj = new Date();
+      const todayStr = toISODate(todayObj);
+      const [initY, initM] = todayStr.split("-").map(Number);
+
+      const DEFAULT_BOOKINGS = [
+        {
+          id: "SIET-9101",
+          title: "National Level Tech Symposium — TechVista",
+          department: "CSE",
+          coordinatorName: "Dr. R. K. Sharma",
+          coordinatorEmail: "hod.cse@siet.edu.in",
+          coordinatorPhone: "9845011223",
+          attendees: 420,
+          date: addDays(todayObj, 1),
+          startTime: "09:30",
+          endTime: "13:30",
+          facilities: ["4K Projector", "Dolby Sound", "Central AC", "Cordless Mics"],
+          status: "CONFIRMED",
+        },
+        {
+          id: "SIET-9102",
+          title: "Orientation & Principal Welcome Address",
+          department: "Admin",
+          coordinatorName: "Prof. S. Manjunath",
+          coordinatorEmail: "admin@siet.edu.in",
+          coordinatorPhone: "9845044556",
+          attendees: 480,
+          date: addDays(todayObj, 4),
+          startTime: "10:00",
+          endTime: "15:00",
+          facilities: ["4K Projector", "Dolby Sound", "Central AC", "Cordless Mics"],
+          status: "CONFIRMED",
+        },
+      ];
+
+      const state = {
+        viewMode: "ENTRANCE", // 'ENTRANCE' | 'INTERIOR'
+        isTransitioning: false,
+        bookings: [],
+        selectedDate: todayStr,
+        calYear: initY,
+        calMonth: initM - 1,
+      };
+
+      // =========================================================================
+      // STORAGE & 30-MIN BUFFER CONFLICT ENGINE
+      // =========================================================================
+      async function loadBookings() {
+        try {
+          const res = await fetch(`${BOOKING_JSON_URL}?t=${Date.now()}`, {
+            cache: "no-store",
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const parsed = await res.json();
+          if (Array.isArray(parsed)) return parsed;
+        } catch (err) {
+          console.warn("Could not read booking.json, using defaults:", err);
+        }
+        await saveBookings(DEFAULT_BOOKINGS);
+        return [...DEFAULT_BOOKINGS];
+      }
+
+      
+async function saveBookings(list) {
+    try {
+        const res = await fetch(BOOKING_JSON_URL, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(list, null, 2),
+        });
+
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+        }
+
+        console.log("[BOOKING] Successfully saved to MongoDB");
+        return true;
+
+    } catch (err) {
+        console.error("[BOOKING] MongoDB save failed:", err);
+        return false;
+    }
+}
+
+    async function notifyAdminOfBooking(booking) {
+
+    const adminEmail = "shridevi.auditorium@shrideviengineering.org"; // Replace with admin email
+
+    const subject =
+        `[Auditorium Request] ${booking.title} (${booking.date}) — ${booking.id}`;
+
+    const facilities = (booking.facilities || []).join(", ") || "Standard Hall";
+
+    const body = `
+A new auditorium booking request has been submitted.
+
+Booking ID: ${booking.id}
+Event Title: ${booking.title}
+Department: ${booking.department}
+Date: ${booking.date}
+Time: ${booking.startTime} - ${booking.endTime}
+Attendees: ${booking.attendees || 250}
+Facilities: ${facilities}
+
+Coordinator Details:
+Name: ${booking.coordinatorName}
+Email: ${booking.coordinatorEmail}
+Phone: ${booking.coordinatorPhone}
+
+Status: PENDING
+
+Please review this booking request.
+
+Regards,
+SIET Auditorium Booking System
+`;
+
+    const gmailURL =
+        "https://mail.google.com/mail/?view=cm&fs=1" +
+        "&to=" + encodeURIComponent(adminEmail) +
+        "&su=" + encodeURIComponent(subject) +
+        "&body=" + encodeURIComponent(body);
+
+    window.open(gmailURL, "_blank");
+}
+
+      function timeToMins(t) {
+        const [h, m] = String(t).split(":").map(Number);
+        return h * 60 + (m || 0);
+      }
+
+      function formatTime12h(t) {
+        const [hStr, mStr] = String(t).split(":");
+        let h = parseInt(hStr, 10);
+        const ampm = h >= 12 ? "PM" : "AM";
+        h = h % 12 || 12;
+        return `${h}:${mStr} ${ampm}`;
+      }
+
+      function formatFullDate(iso) {
+        const [y, m, d] = iso.split("-").map(Number);
+        return new Date(y, m - 1, d).toLocaleDateString("en-IN", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        });
+      }
+
+      function escapeHTML(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function findTimeConflict(date, startTime, endTime) {
+        const newS = timeToMins(startTime);
+        const newE = timeToMins(endTime);
+        for (const b of state.bookings) {
+          if (b.date !== date || b.status !== "CONFIRMED") continue;
+          const exS = timeToMins(b.startTime);
+          const exE = timeToMins(b.endTime);
+          if (exS - BUFFER_MINS < newE && exE + BUFFER_MINS > newS) {
+            return b;
+          }
+        }
+        return null;
+      }
+
+      function showToast(msg, type = "info") {
+        const stack = document.getElementById("toastStack");
+        const styles = {
+          success: "bg-emerald-600 text-white border-emerald-300/60",
+          error: "bg-rose-600 text-white border-rose-300/60",
+          info: "bg-slate-900/95 text-amber-200 border-amber-400/40",
+        };
+        const el = document.createElement("div");
+        el.className = `pointer-events-auto px-4 py-2.5 rounded-full border shadow-xl text-xs font-extrabold text-center transition-all duration-300 ${styles[type] || styles.info}`;
+        el.textContent = msg;
+        stack.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          setTimeout(() => el.remove(), 300);
+        }, 2800);
+      }
+
+      // =========================================================================
+      // MODERN ARCHITECTURAL 3D AUDITORIUM (TWILIGHT SLATE, BRUSHED WALNUT & ROYAL PLUM)
+      // =========================================================================
+      let scene, camera, renderer, controls, raycaster, pointerVec;
+      let auditoriumGroup;
+      let dateSeatHitboxes = [];
+      let dateSeatVisualGroups = [];
+      let ledCanvas, ledCtx, ledTex;
+
+      const CAM_PRESETS = {
+        entryStartPos: new THREE.Vector3(0, 5.5, 34),
+        overviewPos: new THREE.Vector3(0, 22, 33),
+        overviewLook: new THREE.Vector3(0, 2.5, 3),
+        stagePos: new THREE.Vector3(0, 5, 20), stageLook: new THREE.Vector3(0, 4.6, -17),
+        podiumPos: new THREE.Vector3(-4.2, 4.0, -4.8), podiumLook: new THREE.Vector3(-10.5, 2.7, -11),
+      };
+
+      const camFlight = {
+        active: false,
+        targetPos: CAM_PRESETS.overviewPos.clone(),
+        targetLook: CAM_PRESETS.overviewLook.clone(),
+      };
+
+      // Luminous Modern Architectural Stage LED Screen
+      function initStageLEDTexture() {
+        ledCanvas = document.createElement("canvas");
+        ledCanvas.width = 2048; // 2x supersampled; drawLED() keeps its 1024 x 320 coordinates
+        ledCanvas.height = 640;
+        ledCtx = ledCanvas.getContext("2d");
+        ledTex = new THREE.CanvasTexture(ledCanvas);
+        updateStageLEDScreen("AVAILABLE FOR BOOKING", "TAP ANY DATE SEAT TO SELECT", "FREE");
+      }
+
+      // Rich Vivid Seat Backrest Texture Printing "SIET" Emblem + Bold Date Number + Weekday
+      function createCalendarSeatTexture(dayNum, dayShort, status) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext("2d");
+
+        // Luminous pastel panels + dark ink numbers (harmonises with the warm marble hall)
+        let bgTop = "#A7F3D0", bgBot = "#6EE7B7";       // Free: soft mint-emerald
+        let frameCol = "#059669", headerBg = "#059669", headerText = "#ECFDF5";
+        let tagBg = "#059669", tagText = "#FFFFFF", inkCol = "#0F172A", innerLine = "#ECFDF5";
+        let outerGold = null;
+        if (status === "SUNDAY") {
+          bgTop = "#FECDD3"; bgBot = "#FDA4AF";           // Sunday holiday: soft rose-blush, ruby frame
+          frameCol = "#E11D48"; headerBg = "#E11D48"; headerText = "#FFF1F2";
+          tagBg = "#BE123C"; tagText = "#FFFFFF"; inkCol = "#4C0519"; innerLine = "#FFF1F2";
+        } else if (status === "BOOKED") {
+          bgTop = "#DBEAFE"; bgBot = "#BFDBFE";           // Booked: soft sky-blue, cobalt frame
+          frameCol = "#2563EB"; headerBg = "#2563EB"; headerText = "#EFF6FF";
+          tagBg = "#1D4ED8"; tagText = "#FFFFFF"; inkCol = "#1E3A8A"; innerLine = "#EFF6FF";
+        } else if (status === "SELECTED") {
+          bgTop = "#FEF3C7"; bgBot = "#FDE68A";           // Selected: warm champagne-gold
+          frameCol = "#7E22CE"; headerBg = "#7E22CE"; headerText = "#FEF3C7";
+          tagBg = "#7E22CE"; tagText = "#FEF3C7"; inkCol = "#3B0764"; innerLine = "#FDE047";
+          outerGold = "#F59E0B";
+        } else if (status === "PENDING") {
+          bgTop = "#FEF3C7"; bgBot = "#FDE68A";           // Pending: warm amber-gold, deep amber frame
+          frameCol = "#D97706"; headerBg = "#D97706"; headerText = "#FFFBEB";
+          tagBg = "#B45309"; tagText = "#FFFFFF"; inkCol = "#451A03"; innerLine = "#FEF3C7";
+        }
+        const grad = ctx.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0, bgTop);
+        grad.addColorStop(1, bgBot);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 256, 256);
+
+        // Soft glossy sheen on the upper backrest
+        const sheen = ctx.createLinearGradient(0, 48, 0, 170);
+        sheen.addColorStop(0, "rgba(255,255,255,0.45)");
+        sheen.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, 48, 256, 122);
+
+        // Top institutional "SIET" band
+        ctx.fillStyle = headerBg;
+        ctx.fillRect(0, 0, 256, 48);
+        if (status === "SELECTED") {
+          // glowing gold highlight along the top
+          const gl = ctx.createLinearGradient(0, 0, 0, 48);
+          gl.addColorStop(0, "rgba(253,224,71,0.95)"); gl.addColorStop(1, "rgba(253,224,71,0)");
+          ctx.fillStyle = gl; ctx.fillRect(0, 0, 256, 48);
+        }
+        ctx.textAlign = "center";
+        ctx.fillStyle = headerText;
+        ctx.font = "900 22px Inter, sans-serif";
+        ctx.fillText("SIET", 128, 32);
+
+        // Bold dark-ink date number (subtle light emboss for crispness)
+        ctx.save();
+        ctx.shadowColor = "rgba(255,255,255,0.55)";
+        ctx.shadowBlur = 2;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 2;
+        ctx.fillStyle = inkCol;
+        ctx.font = "900 112px Inter, sans-serif";
+        ctx.fillText(String(dayNum), 128, 158);
+        ctx.restore();
+
+        // Bottom day / status pill
+        ctx.fillStyle = tagBg;
+        ctx.beginPath();
+        ctx.roundRect(36, 184, 184, 46, 23);
+        ctx.fill();
+        ctx.fillStyle = tagText;
+        ctx.font = "800 22px Inter, sans-serif";
+        const bottomLabel = status === "BOOKED" ? "BOOKED" : status === "PENDING" ? "PEND" : status === "SUNDAY" ? "SUN" : dayShort;
+        ctx.fillText(bottomLabel, 128, 215);
+        // Rich frame
+        if (outerGold) {
+          ctx.strokeStyle = frameCol; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 244, 244);
+          ctx.strokeStyle = outerGold; ctx.lineWidth = 4; ctx.strokeRect(14, 14, 228, 228);
+        } else {
+          ctx.strokeStyle = frameCol; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 244, 244);
+          ctx.strokeStyle = innerLine; ctx.lineWidth = 3; ctx.strokeRect(14, 14, 228, 228);
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      // Standout "SIET" Emblem Headrest Texture for VIP Front Row
+      function createSIETBrandSeatTexture(letterChar, isGoldAccent) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext("2d");
+
+        const grad = ctx.createLinearGradient(0, 0, 0, 256);
+        if (isGoldAccent) {
+          grad.addColorStop(0, "#B45309");
+          grad.addColorStop(1, "#F59E0B");
+        } else {
+          grad.addColorStop(0, "#581C87");
+          grad.addColorStop(1, "#7E22CE");
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 256, 256);
+
+        ctx.strokeStyle = isGoldAccent ? "#FEF3C7" : "#F59E0B";
+        ctx.lineWidth = 12;
+        ctx.strokeRect(10, 10, 236, 236);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = isGoldAccent ? "#FFFBEB" : "#FDE68A";
+        ctx.font = "800 22px Inter, sans-serif";
+        ctx.fillText("SIET TUMAKURU", 128, 52);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "900 124px Inter, sans-serif";
+        ctx.fillText(letterChar, 128, 174);
+
+        ctx.fillStyle = isGoldAccent ? "#78350F" : "#3B0764";
+        ctx.fillRect(36, 196, 184, 34);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "800 17px Inter, sans-serif";
+        ctx.fillText("CENTRAL HALL", 128, 219);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      // ---------- procedural textures & helpers ----------
+      const M = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.6 }, o || {}));
+      function box(w, h, d, mat, x, y, z, parent) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(x, y, z);
+        (parent || auditoriumGroup).add(m);
+        return m;
+      }
+      function marbleTex(c1, c2, vein, rep) {
+        const cv = document.createElement("canvas");
+        cv.width = cv.height = 512;
+        const g = cv.getContext("2d");
+        const gr = g.createLinearGradient(0, 0, 512, 512);
+        gr.addColorStop(0, c1); gr.addColorStop(0.5, c2); gr.addColorStop(1, c1);
+        g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 2600; i++) {
+          g.fillStyle = `rgba(${(60 + Math.random() * 60) | 0},${(55 + Math.random() * 50) | 0},${(50 + Math.random() * 40) | 0},${Math.random() * 0.1})`;
+          g.fillRect(Math.random() * 512, Math.random() * 512, Math.random() * 5 + 1, Math.random() * 5 + 1);
+        }
+        g.strokeStyle = vein; g.lineWidth = 1;
+        for (let v = 0; v < 16; v++) {
+          g.globalAlpha = 0.2 + Math.random() * 0.3;
+          g.beginPath();
+          let x = Math.random() * 512, y = 0;
+          g.moveTo(x, y);
+          while (y < 512) { x += (Math.random() - 0.5) * 40; y += 16 + Math.random() * 26; g.lineTo(x, y); }
+          g.stroke();
+        }
+        const t = new THREE.CanvasTexture(cv);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(rep[0], rep[1]);
+        t.anisotropy = 4;
+        return t;
+      }
+      function ceilingTex() {
+        const cv = document.createElement("canvas");
+        cv.width = cv.height = 128;
+        const g = cv.getContext("2d");
+        g.fillStyle = "#F7F7F5"; g.fillRect(0, 0, 128, 128);
+        g.strokeStyle = "#C9CBCC"; g.lineWidth = 3; g.strokeRect(0, 0, 128, 128);
+        for (let i = 0; i < 60; i++) { g.fillStyle = "rgba(120,120,120,.18)"; g.fillRect(Math.random() * 128, Math.random() * 128, 1.5, 1.5); }
+        const t = new THREE.CanvasTexture(cv);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(24, 26);
+        return t;
+      }
+
+      function chair(x, y, z, mat, armMat, w) {
+        const g = new THREE.Group();
+        box(w, 0.45, 0.9, mat, 0, 0.22, 0, g);
+        box(w, 0.95, 0.18, mat, 0, 0.95, 0.36, g);
+        [-1, 1].forEach((sd) => box(0.1, 0.5, 0.8, armMat, sd * (w / 2), 0.7, 0, g));
+        g.position.set(x, y, z);
+        auditoriumGroup.add(g);
+      }
+
+      function makeFan(x, y, z, len, blades, bw) {
+        const g = new THREE.Group();
+        const black = M(0x0F0F10, { roughness: 0.5 });
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 14 - y, 6), black);
+        rod.position.y = (14 - y) / 2;
+        g.add(rod);
+        const rotor = new THREE.Group();
+        rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.18, 14), black));
+        for (let i = 0; i < blades; i++) {
+          const piv = new THREE.Group();
+          piv.rotation.y = (i / blades) * Math.PI * 2;
+          box(len, 0.04, bw, black, len / 2 + 0.2, 0, 0, piv);
+          rotor.add(piv);
+        }
+        g.add(rotor);
+        g.position.set(x, y, z);
+        auditoriumGroup.add(g);
+        fans.push({ rotor, speed: len > 3 ? 1.1 : 3 });
+      }
+
+      // Real-photo-inspired SIET Central Auditorium
+      function buildModernAuditoriumScene() {
+        auditoriumGroup = new THREE.Group();
+        fans = []; spkGrilles = []; scrParts = []; balloons = [];
+        const white = M(0xF1EFEA, { roughness: 0.9 });
+        const charcoal = M(0x2B2D31, { roughness: 0.85 });
+        const espresso = M(0x2A1F1B, { roughness: 0.85 });
+        const black = M(0x111112, { roughness: 0.5 });
+        const granite = M(0x8D877C, { roughness: 0.35 });
+        const marbleMat = new THREE.MeshStandardMaterial({ map: marbleTex("#bdb6aa", "#d6d0c5", "#7d776c", [6, 6]), roughness: 0.22, metalness: 0.12 });
+        const deckMat = new THREE.MeshStandardMaterial({ map: marbleTex("#aaa59c", "#cbc5b8", "#6e685d", [5, 1]), roughness: 0.2, metalness: 0.14 });
+
+        // Polished marble hall floor + stage deck + recessed granite steps
+        box(48, 0.6, 52, marbleMat, 0, -0.3, 4);
+        box(34, 1.4, 10, deckMat, 0, 0.7, -14.5);
+        box(8, 0.93, 1.0, granite, 0, 0.465, -9.0);
+        box(8, 0.47, 1.0, granite, 0, 0.235, -8.0);
+
+        // Charcoal panelled stage backdrop with flush LED screen
+        box(48, 14, 0.6, charcoal, 0, 7, -19.8);
+        for (let x = -22; x <= 22; x += 2.75) box(0.1, 10.5, 0.1, M(0x3C4046), x, 5.5, -19.46);
+        initStageLEDTexture();
+        scrParts.push(box(24.4, 7.1, 0.1, black, 0, 5.5, -19.42));
+        const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(23.8, 6.9), new THREE.MeshBasicMaterial({ map: ledTex, toneMapped: false }));
+        screenMesh.position.set(0, 5.5, -19.35);
+        auditoriumGroup.add(screenMesh); scrParts.push(screenMesh); ledScreenMesh = screenMesh;
+        screenGlow = new THREE.Mesh(new THREE.PlaneGeometry(24.4, 7.3), new THREE.MeshBasicMaterial({ color: 0xFBBF24, transparent: true, opacity: 0.15 }));
+        screenGlow.position.set(0, 5.5, -19.36);
+        auditoriumGroup.add(screenGlow); scrParts.push(screenGlow);
+        scheduleBtnHitbox = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ visible: false }));
+        scheduleBtnHitbox.position.set(9.0, 5.28, -19.3);
+        auditoriumGroup.add(scheduleBtnHitbox); scrParts.push(scheduleBtnHitbox);
+
+        // Reddish-brown wooden lectern
+        const wood = M(0x6B2418, { roughness: 0.4 });
+        box(1.1, 1.7, 0.8, wood, -10.5, 2.25, -11.0);
+        const lecTop = box(1.25, 0.12, 1.0, wood, -10.5, 3.15, -11.0);
+        lecTop.rotation.x = -0.3;
+        podGlow = M(0xFFE9B0, { emissive: 0xFFD27A, emissiveIntensity: 0.2 });
+        box(0.04, 0.5, 0.04, podGlow, -10.5, 3.45, -11.15);
+
+        // Ornate VIP chairs along stage back
+        const cream = M(0xF3E7CB, { roughness: 0.6 });
+        const darkWood = M(0xA9742F, { roughness: 0.35, metalness: 0.2 });
+        for (let i = 0; i < 7; i++) {
+          const x = -9 + i * 3;
+          const g = new THREE.Group();
+          box(1.3, 0.5, 1.1, cream, 0, 0.5, 0, g);
+          box(1.3, 1.7, 0.22, cream, 0, 1.4, -0.45, g);
+          box(1.5, 0.22, 0.3, darkWood, 0, 2.35, -0.45, g);
+          [-1, 1].forEach((sd) => box(0.14, 0.14, 1.0, darkWood, sd * 0.68, 0.95, 0, g));
+          g.position.set(x, 1.4, -17.6);
+          auditoriumGroup.add(g);
+        }
+
+        // Walls: off-white lower, espresso band, charcoal upper with clerestory windows
+        const winMat = M(0xDCEBFF, { emissive: 0xBFD8FF, emissiveIntensity: 0.7 });
+        [-22, 22].forEach((wx) => {
+          const inner = wx > 0 ? wx - 0.42 : wx + 0.42;
+          box(0.8, 6, 52, white, wx, 3, 4);
+          box(0.8, 3.4, 52, espresso, wx, 7.7, 4);
+          box(0.8, 4.6, 52, charcoal, wx, 11.7, 4);
+          for (let z = -16; z <= 24; z += 5) box(0.1, 1.5, 3.2, winMat, inner, 11.6, z);
+        });
+
+        // White acoustic grid ceiling + recessed warm LED downlights
+        const ceil = new THREE.Mesh(new THREE.PlaneGeometry(48, 52), new THREE.MeshStandardMaterial({ map: ceilingTex(), roughness: 0.95, emissive: 0x333333 }));
+        ceil.rotation.x = Math.PI / 2; ceil.userData.ns = true;
+        ceil.position.set(0, 14, 4);
+        auditoriumGroup.add(ceil);
+        const dlMat = new THREE.MeshBasicMaterial({ color: 0xFFF0C8 });
+        for (let x = -18; x <= 18; x += 4.5) {
+          for (let z = -14; z <= 24; z += 4.5) {
+            const dl = new THREE.Mesh(new THREE.CircleGeometry(0.28, 10), dlMat);
+            dl.rotation.x = Math.PI / 2;
+            dl.position.set(x, 13.97, z);
+            auditoriumGroup.add(dl);
+          }
+        }
+
+
+        // Angled black PA speakers
+        [[-11, -10], [11, -10], [-12, 13], [12, 13]].forEach((p) => {
+          const g = new THREE.Group();
+          box(0.05, 2.6, 0.05, black, 0, 1.6, 0, g);
+          const sp = box(1.3, 1.1, 0.9, black, 0, 0, 0, g);
+          sp.rotation.x = 0.4;
+          const gm = new THREE.MeshBasicMaterial({ color: 0xF59E0B, transparent: true, opacity: 0.2 });
+          const gr = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.8), gm);
+          gr.position.set(0, -0.12, 0.48);
+          gr.rotation.x = 0.4;
+          g.add(gr);
+          spkGrilles.push(gm);
+          g.position.set(p[0], 10.4, p[1]);
+          auditoriumGroup.add(g);
+        });
+
+        // Projector body + light cone to the screen
+        const projP = new THREE.Vector3(0, 12.7, 12);
+        const scrP = new THREE.Vector3(0, 5.5, -19.2);
+        box(1.2, 0.35, 1.0, black, projP.x, projP.y + 0.2, projP.z);
+        const L = projP.distanceTo(scrP);
+        projCone = new THREE.Mesh(
+          new THREE.ConeGeometry(11.5, L, 32, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0xCFE6FF, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+        );
+        projCone.position.copy(projP.clone().add(scrP).multiplyScalar(0.5));
+        projCone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), projP.clone().sub(scrP).normalize());
+        auditoriumGroup.add(projCone);
+
+        // Podium spotlight
+        podSpot = new THREE.SpotLight(0xFFF1D0, 1.2, 16, 0.5, 0.5);
+        podSpot.position.set(-10.5, 11, -9);
+        podSpot.target.position.set(-10.5, 2.5, -11);
+        auditoriumGroup.add(podSpot, podSpot.target);
+
+        // Tiered seating: granite risers, yellow / orange / red wing chairs
+        const rowCols = [0xF2C418, 0xF2C418, 0xF28C1B, 0xF28C1B, 0xD92B2B].map((c) => M(c, { roughness: 0.5 }));
+        const armMat = M(0x3A3A3A, { roughness: 0.4 });
+        for (let r = 0; r < 5; r++) {
+          const wy = 0.65 + r * 0.95, wz = -1.0 + r * 4.0;
+          [-17.2, 0, 17.2].forEach((cx) => box(cx === 0 ? 21.4 : 6.8, wy, 4.0, granite, cx, wy / 2, wz));
+          for (let k = 0; k < 3; k++) for (let c = 0; c < 6; c++) {
+            chair(-(14.5 + c * 1.05), wy, wz - 1.2 + k * 1.2, rowCols[r], armMat, 0.92);
+            chair(14.5 + c * 1.05, wy, wz - 1.2 + k * 1.2, rowCols[r], armMat, 0.92);
+          }
+        }
+
+        // Stage dressing from reference photo: borders only, no event poster
+        const tex = (w, h, fn) => { const c = document.createElement("canvas"); c.width = w; c.height = h; fn(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; };
+        const plane = (w, h, t, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t })); m.position.set(x, y, z); m.rotation.y = ry || 0; auditoriumGroup.add(m); if (z < -19.3) scrParts.push(m); return m; };
+        box(33, 0.06, 9.2, M(0xC4161C, { roughness: 0.9 }), 0, 1.43, -14.4);
+        scrParts.push(box(30, 9.2, 0.1, M(0xF8F8F6, { roughness: 0.8 }), 0, 6.1, -19.47));
+        plane(30, 1.4, tex(1800, 84, (g, w, h) => {
+          g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+          [[110, "#8B1A2B"], [1690, "#D4A017"]].forEach((o) => { g.fillStyle = o[1]; g.beginPath(); g.arc(o[0], 42, 34, 0, 7); g.fill(); g.fillStyle = "#fff"; g.font = "900 34px Inter, sans-serif"; g.textAlign = "center"; g.fillText("S", o[0], 54); });
+          g.textAlign = "center"; g.fillStyle = "#555"; g.font = "600 17px Inter, sans-serif"; g.fillText("Sri Shridevi Charitable Trust (R.)", 900, 18);
+          g.fillStyle = "#1E2A5A"; g.font = "900 38px Inter, sans-serif"; g.fillText("SHRIDEVI INSTITUTE OF ENGINEERING AND TECHNOLOGY", 900, 56);
+          g.fillStyle = "#555"; g.font = "600 17px Inter, sans-serif"; g.fillText("Sira Road, Tumakuru - 572 106, Karnataka", 900, 78);
+        }), 0, 9.85, -19.4);
+        const strip = (items, x) => plane(2.8, 7.2, tex(224, 576, (g, w, h) => {
+          g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.textAlign = "center";
+          g.fillStyle = "#D4A017"; g.beginPath(); g.arc(112, 56, 34, 0, 7); g.fill();
+          g.fillStyle = "#1E2A5A"; g.font = "900 38px Inter, sans-serif";
+          items.forEach((t, i) => g.fillText(t, 112, 150 + i * 70));
+        }), x, 5.4, -19.4);
+        strip(["CSE", "AI&DS", "AI&ML", "CYBER", "ISE", "MCA"], -13.6);
+        strip(["ECE", "EEE", "CIVIL", "MECH", "MBA"], 13.6);
+        const banner = (x, ry) => plane(2.6, 6.5, tex(256, 640, (g, w, h) => {
+          const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#3F1A5C"); gr.addColorStop(1, "#B0287A");
+          g.fillStyle = gr; g.fillRect(0, 0, w, h);
+          g.fillStyle = "#fff"; g.beginPath(); g.arc(128, 90, 54, 0, 7); g.fill();
+          g.textAlign = "center"; g.fillStyle = "#1E2A5A"; g.font = "900 34px Inter, sans-serif"; g.fillText("SIET", 128, 102);
+          g.fillStyle = "#fff"; g.font = "800 28px Inter, sans-serif";
+          ["SHRIDEVI", "INSTITUTE", "CENTRAL", "AUDITORIUM"].forEach((t, i) => g.fillText(t, 128, 230 + i * 42));
+          g.strokeStyle = "#FBBF24"; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
+        }), x, 4.7, -17.8, ry);
+        banner(-15.8, 0.5); banner(15.8, -0.5);
+        const wood2 = M(0xA9742F, { roughness: 0.35, metalness: 0.2 });
+        [-12.6, 12.6].forEach((x) => {
+          box(1.6, 0.1, 1.0, wood2, x, 2.3, -16);
+          [-0.7, 0.7].forEach((dx) => [-0.4, 0.4].forEach((dz) => box(0.08, 0.85, 0.08, wood2, x + dx, 1.85, -16 + dz)));
+        });
+        // ---- Centre-stage festive display: multi-colour glossy balloon bouquet on a gold-trimmed stand
+        {
+          const goldM = M(0xF59E0B, { roughness: 0.3, metalness: 0.6, emissive: 0x5A3200, emissiveIntensity: 0.35 });
+          const plumM = M(0x581C87, { roughness: 0.45, metalness: 0.2 });
+
+          // sleek gold-trimmed balloon stand
+          const cyl = (rt, rb, h, mat, x, y, z, seg) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 24), mat); m.position.set(x, y, z); auditoriumGroup.add(m); return m; };
+          const AX = 0, AY = 2.1, AZ = -15.3;                 // string anchor
+          cyl(0.8, 0.86, 0.12, goldM, AX, 1.49, AZ, 40);
+          cyl(0.62, 0.7, 0.1, plumM, AX, 1.6, AZ, 40);
+          cyl(0.05, 0.05, 0.5, goldM, AX, 1.9, AZ, 12);
+          cyl(0.11, 0.11, 0.1, goldM, AX, 1.72, AZ, 16);
+          const knobR = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 8, 20), goldM); knobR.rotation.x = Math.PI / 2; knobR.position.set(AX, AY, AZ); auditoriumGroup.add(knobR);
+
+          // glossy multi-colour balloons: [x, y, z, colour]
+          const PAL = { purple: 0x7E22CE, gold: 0xF59E0B, emerald: 0x10B981, ruby: 0xE11D48, sky: 0x0EA5E9, pearl: 0xFFFFFF };
+          const spec = [
+            [0.00, 2.72, -15.45, "pearl"], [-0.62, 2.50, -15.30, "gold"], [0.62, 2.55, -15.30, "emerald"], [0.12, 2.40, -15.15, "sky"],
+            [-1.30, 2.85, -15.50, "purple"], [1.30, 2.90, -15.50, "ruby"], [-1.90, 3.40, -15.55, "sky"], [1.90, 3.45, -15.55, "purple"],
+            [-2.25, 4.00, -15.60, "ruby"], [2.25, 4.05, -15.60, "gold"], [-1.95, 2.75, -15.40, "emerald"], [1.95, 2.80, -15.40, "pearl"],
+          ];
+          const strM = M(0xFDE68A, { roughness: 0.3, metalness: 0.8, emissive: 0x6B4E00, emissiveIntensity: 0.3 });
+          const anchor = new THREE.Vector3(AX, AY, AZ);
+          spec.forEach((sp, i) => {
+            const col = PAL[sp[3]];
+            const bg = new THREE.Group(); bg.position.copy(anchor);
+            const loc = new THREE.Vector3(sp[0], sp[1], sp[2]).sub(anchor);
+            const bm = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 18), M(col, { roughness: 0.18, metalness: 0.1, emissive: col, emissiveIntensity: sp[3] === "pearl" ? 0.12 : 0.1 }));
+            bm.scale.set(1, 1.2, 1); bm.position.copy(loc); bg.add(bm);
+            const hl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.55, depthWrite: false }));
+            hl.scale.set(1, 1.7, 0.5); hl.position.set(loc.x - 0.11, loc.y + 0.17, loc.z + 0.3); bg.add(hl);
+            const bottom = loc.clone().add(new THREE.Vector3(0, -0.41, 0));
+            const knot = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.1, 8), bm.material);
+            knot.rotation.x = Math.PI; knot.position.copy(bottom).add(new THREE.Vector3(0, -0.03, 0)); bg.add(knot);
+            const len = bottom.length(), dir = bottom.clone().normalize();
+            const str = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, len, 4), strM);
+            str.position.copy(bottom).multiplyScalar(0.5);
+            str.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+            bg.add(str);
+            auditoriumGroup.add(bg);
+            balloons.push({ g: bg, y0: anchor.y, ph: i * 1.37, amp: 0.035 + (i % 4) * 0.01 });
+          });
+        }
+        // ---- Embossed "S I E T" fascia panels on the stage front wall (both sides of the granite steps)
+        {
+          const fc = document.createElement("canvas"); fc.width = 1536; fc.height = 256;
+          const fq = fc.getContext("2d");
+          const drawFascia = () => {
+            fq.clearRect(0, 0, 1536, 256);
+            const bgG = fq.createLinearGradient(0, 0, 0, 256);
+            bgG.addColorStop(0, "#F3EBDA"); bgG.addColorStop(1, "#D9CDB4");
+            fq.fillStyle = bgG; fq.fillRect(0, 0, 1536, 256);
+            // deep plum + champagne gold architectural trim
+            fq.fillStyle = "#4C1D95"; fq.fillRect(0, 0, 1536, 14); fq.fillRect(0, 242, 1536, 14);
+            const gg = fq.createLinearGradient(0, 0, 1536, 0);
+            gg.addColorStop(0, "#B45309"); gg.addColorStop(0.3, "#FDE68A"); gg.addColorStop(0.5, "#F59E0B"); gg.addColorStop(0.7, "#FDE68A"); gg.addColorStop(1, "#B45309");
+            fq.fillStyle = gg; fq.fillRect(0, 14, 1536, 6); fq.fillRect(0, 236, 1536, 6);
+            fq.strokeStyle = gg; fq.lineWidth = 4; fq.strokeRect(30, 30, 1476, 196);
+            fq.strokeStyle = "rgba(88,28,135,0.6)"; fq.lineWidth = 2; fq.strokeRect(40, 40, 1456, 176);
+            // embossed lettering: light edge below-right, dark edge above-left, plum face
+            fq.textAlign = "center"; fq.textBaseline = "middle";
+            const word = "S  I  E  T";   // tighter, balanced spacing
+            let fpx = 190;               // ~27% larger than before (150px)
+            fq.font = "900 " + fpx + "px Inter, sans-serif";
+            while (fpx > 120 && fq.measureText(word).width > 1180) { fpx -= 4; fq.font = "900 " + fpx + "px Inter, sans-serif"; } // never clipped by diamonds / frame
+            fq.fillStyle = "rgba(255,255,255,0.9)"; fq.fillText(word, 770, 118);
+            fq.fillStyle = "rgba(40,10,70,0.55)"; fq.fillText(word, 766, 114);
+            const lg = fq.createLinearGradient(0, 40, 0, 190);
+            lg.addColorStop(0, "#6B21A8"); lg.addColorStop(1, "#581C87");
+            fq.fillStyle = lg; fq.fillText(word, 768, 116);
+            // gold diamonds flanking the word
+            [150, 1386].forEach((dx) => { fq.beginPath(); fq.moveTo(dx, 112); fq.lineTo(dx + 16, 128); fq.lineTo(dx, 144); fq.lineTo(dx - 16, 128); fq.closePath(); fq.fillStyle = "#B45309"; fq.fill(); });
+          };
+          drawFascia();
+          const fasTex = new THREE.CanvasTexture(fc); fasTex.anisotropy = 4;
+          if (document.fonts && document.fonts.load) document.fonts.load("900 190px Inter").then(() => { drawFascia(); fasTex.needsUpdate = true; }).catch(() => {});
+          // stage front face is z = -9.5, deck top y = 1.4; panel spans y 0.4..1.4 so the lettering clears the sphere row (tops ~0.8)
+          [-1, 1].forEach((sd) => {
+            const fm = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.0), new THREE.MeshStandardMaterial({ map: fasTex, roughness: 0.4, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+            fm.position.set(sd * 8.0, 0.9, -9.485);
+            fm.userData.ns = true;
+            auditoriumGroup.add(fm);
+          });
+        }
+        // ---- Champagne gold / royal plum / ivory pearl spheres along the stage front (clear of the centre steps)
+        const sphCols = [0xF59E0B, 0x7E22CE, 0xF8FAFC, 0xD97706, 0x7E22CE, 0xF8FAFC];
+        let sphI = 0;
+        for (let x = -16; x <= 16; x += 0.9) {
+          if (Math.abs(x) < 4.6) continue;
+          const b = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 14), M(sphCols[sphI++ % sphCols.length], { roughness: 0.25, metalness: 0.2 }));
+          b.scale.set(1, 0.8, 0.9); b.position.set(x, 0.4, -9.2 + Math.sin(x) * 0.08); auditoriumGroup.add(b);
+        }
+        // ---- Brown wooden double entrance door on the right wall (inner face x = 21.6), between the stage banner and the operator desk
+        {
+          const grain = (base, w, h) => {
+            const c = document.createElement("canvas"); c.width = w; c.height = h;
+            const q = c.getContext("2d");
+            q.fillStyle = base; q.fillRect(0, 0, w, h);
+            for (let i = 0; i < 90; i++) {
+              const gx = Math.random() * w, dark = Math.random() < 0.7;
+              q.strokeStyle = dark ? `rgba(35,12,4,${0.07 + Math.random() * 0.14})` : `rgba(255,190,120,${0.04 + Math.random() * 0.06})`;
+              q.lineWidth = 0.6 + Math.random() * 1.6;
+              q.beginPath(); q.moveTo(gx, 0);
+              q.bezierCurveTo(gx + (Math.random() - 0.5) * 8, h * 0.33, gx + (Math.random() - 0.5) * 8, h * 0.66, gx + (Math.random() - 0.5) * 5, h);
+              q.stroke();
+            }
+            const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+          };
+          const wMat = (base) => new THREE.MeshStandardMaterial({ map: grain(base, 128, 256), color: 0xFFFFFF, roughness: 0.42, metalness: 0.05 });
+          const frameM = wMat("#4A1F11"), leafM = wMat("#7C3A1E"), moldM = wMat("#8A4524"), insetM = wMat("#6B2F1A");
+          const brass = M(0xD97706, { roughness: 0.28, metalness: 0.85, emissive: 0x4A2300, emissiveIntensity: 0.25 });
+          const dark = M(0x2A130A, { roughness: 0.7 });
+          const dg = new THREE.Group();            // local x: 0 = wall face, negative = into the hall
+          dg.position.set(21.6, 0, -13.0);
+          const put = (w, h, d, mat, x, y, z) => box(d, h, w, mat, x, y, z, dg); // (width along z, height, depth along x)
+          // outer frame: two jambs + head (overall width 2.8, height 4.2)
+          put(0.2, 4.2, 0.24, frameM, -0.12, 2.1, -1.3); put(0.2, 4.2, 0.24, frameM, -0.12, 2.1, 1.3);
+          put(2.8, 0.2, 0.24, frameM, -0.12, 4.1, 0);
+          put(2.4, 0.05, 0.3, dark, -0.15, 0.025, 0); // threshold
+          // twin leaves (opening 2.4 wide, 3.95 tall), set slightly behind the frame face
+          [-1, 1].forEach((sd) => {
+            const zc = sd * 0.6;
+            put(1.18, 3.95, 0.1, leafM, -0.08, 2.0, zc);
+            // two recessed decorative panels per leaf: raised bead moulding around a darker inset
+            [[2.95, 1.55], [1.0, 1.55]].forEach(([py, ph]) => {
+              const pw = 0.78, bd = 0.05, fx = -0.15;
+              put(pw, ph, 0.012, insetM, -0.136, py, zc);
+              put(pw + bd * 2, bd, 0.04, moldM, fx, py + ph / 2 + bd / 2, zc); put(pw + bd * 2, bd, 0.04, moldM, fx, py - ph / 2 - bd / 2, zc);
+              put(bd, ph, 0.04, moldM, fx, py, zc - pw / 2 - bd / 2); put(bd, ph, 0.04, moldM, fx, py, zc + pw / 2 + bd / 2);
+            });
+            // slim brass vertical pull handle beside the centre seam, on two stand-offs
+            const hz = sd * 0.14;
+            put(0.04, 0.95, 0.04, brass, -0.2, 2.0, hz);
+            put(0.04, 0.05, 0.07, brass, -0.165, 1.62, hz); put(0.04, 0.05, 0.07, brass, -0.165, 2.38, hz);
+          });
+          put(0.025, 3.95, 0.02, dark, -0.138, 2.0, 0); // centre seam
+          // warm-lit EXIT / ENTRY plate above the frame
+          put(2.2, 0.5, 0.14, frameM, -0.07, 4.5, 0);
+          const pc = document.createElement("canvas"); pc.width = 512; pc.height = 112;
+          const pq = pc.getContext("2d");
+          const pg = pq.createLinearGradient(0, 0, 512, 0); pg.addColorStop(0, "#FDE68A"); pg.addColorStop(0.5, "#FFF3C4"); pg.addColorStop(1, "#FDE68A");
+          pq.fillStyle = pg; pq.fillRect(0, 0, 512, 112);
+          pq.strokeStyle = "#B45309"; pq.lineWidth = 6; pq.strokeRect(5, 5, 502, 102);
+          pq.fillStyle = "#4A1F11"; pq.textAlign = "center"; pq.font = "900 52px Inter, sans-serif"; pq.fillText("EXIT / ENTRY", 256, 72);
+          const plate = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pc), toneMapped: false }));
+          plate.rotation.y = -Math.PI / 2; plate.position.set(-0.142, 4.5, 0); plate.userData.ns = true; dg.add(plate);
+          dg.traverse((o) => { if (o.isMesh && o !== plate) { o.castShadow = true; o.receiveShadow = true; } });
+          auditoriumGroup.add(dg);
+        }
+        // Photo details: blue front chairs, operator desk, marigold garland, aisle lights, weekday decal
+        const blue = M(0x2F7FD6, { roughness: 0.5 });
+        [-14, -12.8, -11.6].forEach((x) => chair(x, 0, -6.5, blue, armMat, 1.0));
+        box(2.8, 0.12, 1.4, white, 16, 1.0, -6.5);
+        box(2.6, 0.9, 1.2, charcoal, 16, 0.45, -6.5);
+        box(0.7, 0.04, 0.5, black, 15.6, 1.08, -6.5);
+        const lap = box(0.7, 0.45, 0.04, black, 15.6, 1.3, -6.75); lap.rotation.x = -0.2;
+        const mar = M(0xF59E0B, { emissive: 0x7C3F00, emissiveIntensity: 0.3 });
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 8) * Math.PI;
+          const sph = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), mar);
+          sph.position.set(-10.5 - 0.7 + (i / 8) * 1.4, 2.7 - Math.sin(a) * 0.35, -10.55);
+          auditoriumGroup.add(sph);
+        }
+        const aisleGlow = M(0xFFC857, { emissive: 0xFFB020, emissiveIntensity: 0.8 });
+        [-12.15, 12.15].forEach((x) => box(0.07, 0.05, 18, aisleGlow, x, 0.04, 6));
+        // Weekday signage mounted on the viewer-facing granite riser face of the last calendar row (r = 4, face z = 17.0)
+        {
+          const PPU = 96, WU = 22, HU = 1.5;                   // pixels per world unit, plane size
+          const wc = document.createElement("canvas");
+          wc.width = WU * PPU; wc.height = HU * PPU;
+          const wg = wc.getContext("2d");
+          const drawWd = () => {
+            wg.clearRect(0, 0, wc.width, wc.height);
+            wg.textAlign = "center"; wg.textBaseline = "middle";
+            ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].forEach((n, i) => {
+              const cx = wc.width / 2 + (i - 3) * 3.1 * PPU, cy = wc.height / 2, sun = i === 0;
+              // ivory pill for crisp contrast on the granite
+              wg.fillStyle = "rgba(250,246,236,0.92)";
+              wg.beginPath(); wg.roundRect(cx - 120, cy - 46, 240, 92, 46); wg.fill();
+              wg.strokeStyle = sun ? "#E11D48" : "#B45309"; wg.lineWidth = 4; wg.stroke();
+              wg.font = "800 58px Inter, sans-serif";
+              wg.fillStyle = sun ? "#E11D48" : "#1E293B";
+              wg.fillText(n, cx, cy - 3);
+              // gold underline accent
+              wg.fillStyle = sun ? "#FDA4AF" : "#F59E0B";
+              wg.fillRect(cx - 44, cy + 26, 88, 5);
+            });
+          };
+          drawWd();
+          const wTex = new THREE.CanvasTexture(wc); wTex.anisotropy = 8;
+          if (document.fonts && document.fonts.load) document.fonts.load("800 58px Inter").then(() => { drawWd(); wTex.needsUpdate = true; }).catch(() => {});
+          const wd = new THREE.Mesh(new THREE.PlaneGeometry(WU, HU), new THREE.MeshBasicMaterial({ map: wTex, transparent: true }));
+          wd.position.set(0, 3.55, 17.02);                       // near the top edge of the riser face (height 4.45), just below the lip; faces +z
+          auditoriumGroup.add(wd);
+        }
+        // Group the whole stage-screen assembly so it can glide forward as one piece
+        stageScreenGroup = new THREE.Group();
+        stageScreenGroup.position.set(0, 5.5, -19.35);
+        auditoriumGroup.add(stageScreenGroup);
+        auditoriumGroup.updateMatrixWorld(true);
+        scrParts.forEach((m) => stageScreenGroup.attach(m));
+        scrHome = { p: stageScreenGroup.position.clone(), q: stageScreenGroup.quaternion.clone(), s: stageScreenGroup.scale.clone() };
+        // white backing board + banner strips fade out while the screen is up front, so only the LED frame remains
+        scrBack = scrParts.filter((m) => m !== scrParts[0] && m !== ledScreenMesh && m !== screenGlow && m !== scheduleBtnHitbox);
+        scrBack.forEach((m) => { if (m.material && !Array.isArray(m.material)) { m.material.transparent = true; } });
+        auditoriumGroup.traverse((o) => { if (o.isMesh && !o.userData.ns && o.material.type !== "MeshBasicMaterial") { o.castShadow = true; o.receiveShadow = true; } });
+
+        scene.add(auditoriumGroup);
+        rebuildCenterCalendarSeats(true);
+      }
+
+      // The 35 interactive calendar date seats (7 cols Sun–Sat × 5 rows)
+      function rebuildCenterCalendarSeats(animateIn) {
+        dateSeatVisualGroups.forEach((grp) => {
+          auditoriumGroup.remove(grp);
+          grp.traverse((ch) => {
+            if (ch.isMesh) { if (ch.material.map) ch.material.map.dispose(); ch.material.dispose(); ch.geometry.dispose(); }
+          });
+        });
+        dateSeatVisualGroups = [];
+        dateSeatHitboxes = [];
+        hoverSeat(null);
+        if (animateIn) popStart = clock.getElapsedTime();
+
+        const startWeekday = new Date(state.calYear, state.calMonth, 1).getDay();
+        const daysInMonth = new Date(state.calYear, state.calMonth + 1, 0).getDate();
+        const dayNames = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+        const armDark = M(0x1F2937, { roughness: 0.4 });
+        let dayCounter = 1;
+
+        for (let r = 0; r < 5; r++) {
+          const seatY = 0.65 + r * 0.95, seatZ = -1.0 + r * 4.0;
+          for (let c = 0; c < 7; c++) {
+            const cellIndex = r * 7 + c;
+            const seatX = (c - 3) * 3.1;
+            const grp = new THREE.Group();
+            const mats = [];
+            const mk = (col, matte) => { const m = new THREE.MeshStandardMaterial({ color: col, roughness: matte ? 0.9 : 0.34, metalness: matte ? 0 : 0.15, emissive: col, emissiveIntensity: 0 }); mats.push(m); return m; };
+            const delay = (c + r) * 0.07;
+            const empty = cellIndex < startWeekday || dayCounter > daysInMonth;
+
+            let iso = null, bodyHex = 0x334155, isSelected = false, d = 0, status = "FREE";
+            if (!empty) {
+              d = dayCounter++;
+              iso = `${state.calYear}-${String(state.calMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+              const isBooked = state.bookings.some((b) => b.date === iso && b.status === "CONFIRMED");
+              const isPending = state.bookings.some((b) => b.date === iso && b.status === "PENDING");
+              isSelected = iso === state.selectedDate;
+              if (isSelected) status = "SELECTED";
+              else if (isBooked) status = "BOOKED";
+              else if (isPending) status = "PENDING";
+              else if (c === 0) status = "SUNDAY";
+              bodyHex = status === "SELECTED" ? 0x7E22CE : status === "BOOKED" ? 0x2563EB : status === "PENDING" ? 0xD97706 : status === "SUNDAY" ? 0xE11D48 : 0x059669;
+            }
+            const body = mk(bodyHex, empty);
+            const cushion = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.52, 1.18), body);
+            cushion.position.y = 0.26;
+            const backrest = new THREE.Mesh(new THREE.BoxGeometry(1.72, 1.72, 0.28), body);
+            backrest.position.set(0, 1.06, 0.44);
+            // contoured headrest
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), body);
+            head.scale.set(1.6, 0.42, 0.6);
+            head.position.set(0, 2.0, 0.44);
+            grp.add(cushion, backrest, head);
+            [-1, 1].forEach((sd) => {
+              const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 1.0), armDark);
+              arm.position.set(sd * 0.94, 0.88, 0.05);
+              const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.1), armDark);
+              post.position.set(sd * 0.94, 0.58, 0.2);
+              grp.add(arm, post);
+            });
+
+            let cap = null, ring = null, frameMat = null;
+            if (!empty) {
+              const tex = createCalendarSeatTexture(d, dayNames[c], status);
+              const face = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.45), new THREE.MeshBasicMaterial({ map: tex }));
+              face.position.set(0, 1.06, 0.595);
+              grp.add(face);
+              if (isSelected) {
+                cap = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.16, 0.36), new THREE.MeshStandardMaterial({ color: 0xF59E0B, emissive: 0xD97706, emissiveIntensity: 0.45, roughness: 0.25, metalness: 0.3 }));
+                cap.position.set(0, 2.3, 0.44);
+                grp.add(cap);
+                // golden crown points on top of the cap
+                [-0.62, 0, 0.62].forEach((cx) => {
+                  const pt = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.3, 4), cap.material);
+                  pt.position.set(cx, 2.55, 0.44);
+                  grp.add(pt);
+                });
+                // glowing champagne-gold frame around the date face
+                frameMat = new THREE.MeshStandardMaterial({ color: 0xFDE047, emissive: 0xF59E0B, emissiveIntensity: 0.7, roughness: 0.25, metalness: 0.3 });
+                [[0, 1.06 + 0.78, 1.66, 0.08], [0, 1.06 - 0.78, 1.66, 0.08], [-0.79, 1.06, 0.08, 1.6], [0.79, 1.06, 0.08, 1.6]].forEach((f) => {
+                  const bar = new THREE.Mesh(new THREE.BoxGeometry(f[2], f[3], 0.07), frameMat);
+                  bar.position.set(f[0], f[1], 0.61);
+                  grp.add(bar);
+                });
+              }
+              const hit = new THREE.Mesh(new THREE.BoxGeometry(1.95, 2.4, 1.6), new THREE.MeshBasicMaterial({ visible: false }));
+              hit.position.set(0, 1.1, 0.1);
+              hit.userData = { isoDate: iso, dayNum: d };
+              grp.add(hit);
+              dateSeatHitboxes.push(hit);
+              // pulsing glow ring on the floor beneath the seat (only visible on hover)
+              const ringCol = status === "SELECTED" ? 0xFDE047 : status === "FREE" ? 0x6EE7B7 : status === "PENDING" ? 0xFBBF24 : status === "SUNDAY" ? 0xFDA4AF : 0x93C5FD;
+              ring = new THREE.Mesh(
+                new THREE.RingGeometry(1.0, 1.24, 48),
+                new THREE.MeshBasicMaterial({ color: ringCol, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+              );
+              ring.rotation.x = -Math.PI / 2;
+              ring.position.set(0, 0.04, 0.1);
+              ring.visible = false;
+              ring.userData.ns = true;
+              grp.add(ring);
+            }
+
+            const baseY = seatY + (isSelected ? 0.4 : 0);
+            grp.position.set(seatX, baseY, seatZ);
+            grp.userData = { iso, status, baseY, floorY: seatY, hoverT: 0, mats, cap, ring, frameMat, sel: isSelected };
+            if (animateIn) { grp.userData.popDelay = delay; grp.scale.setScalar(0.001); }
+            grp.traverse((o) => { if (o.isMesh && o.material.type !== "MeshBasicMaterial") { o.castShadow = true; o.receiveShadow = true; } });
+            auditoriumGroup.add(grp);
+            dateSeatVisualGroups.push(grp);
+          }
+        }
+      }
+
+      // =========================================================================
+      // ACT 1 -> ACT 2 ENTRANCE TRANSITION
+      // =========================================================================
+      function enterAuditoriumThroughDoors() {
+        if (state.isTransitioning || state.viewMode === "INTERIOR") return;
+        state.isTransitioning = true;
+
+        const portal = document.getElementById("campusEntrancePortal");
+        const imgEl = document.getElementById("campusEntranceImg");
+        const fallbackEl = document.getElementById("campusModernFallback");
+        const doorBtn = document.getElementById("entranceDoorPortalBtn");
+        const hudEl = document.getElementById("auditoriumHud");
+
+        if (doorBtn) doorBtn.classList.add("opacity-0", "pointer-events-none");
+        if (imgEl && imgEl.style.display !== "none") {
+          imgEl.classList.add("entrance-zoom-through");
+        } else if (fallbackEl) {
+          fallbackEl.classList.add("entrance-zoom-through");
+        }
+
+        flyTo(CAM_PRESETS.overviewPos, CAM_PRESETS.overviewLook, 3.4, new THREE.Vector3(20, 8, 24), new THREE.Vector3(-12, 3.5, 36), new THREE.Vector3(0, 3, -6));
+
+        setTimeout(() => {
+          portal.style.opacity = "0";
+        }, 380);
+
+        setTimeout(() => {
+          portal.classList.add("hidden");
+          portal.style.opacity = "1";
+          if (imgEl) imgEl.classList.remove("entrance-zoom-through");
+          if (fallbackEl) fallbackEl.classList.remove("entrance-zoom-through");
+          if (doorBtn) doorBtn.classList.remove("opacity-0", "pointer-events-none");
+
+          hudEl.classList.remove("hidden"); hudEl.classList.add("hud-in"); setTimeout(() => hudEl.classList.remove("hud-in"), 1600); // drop the entrance animation so its fill-mode never overrides opacity/transform
+          state.viewMode = "INTERIOR";
+          state.isTransitioning = false;
+        }, 1150);
+      }
+
+      function returnToCampusEntrance() {
+        const portal = document.getElementById("campusEntrancePortal");
+        const hudEl = document.getElementById("auditoriumHud");
+        hudEl.classList.add("hidden");
+        portal.classList.remove("hidden");
+        portal.style.opacity = "1";
+        state.viewMode = "ENTRANCE";
+      }
+
+      // Initialize Rich Twilight Slate & Warm Architectural Lighting
+      function initThreeJS() {
+        const container = document.getElementById("canvas-container");
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0B1120);
+        scene.fog = new THREE.FogExp2(0x0B1120, 0.004);
+
+        camera = new THREE.PerspectiveCamera(
+          46,
+          container.clientWidth / container.clientHeight,
+          0.1,
+          300
+        );
+        camera.position.copy(CAM_PRESETS.overviewPos);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 0.95;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.maxPolarAngle = Math.PI / 2 - 0.06;
+        controls.minDistance = 8;
+        controls.maxDistance = 54;
+        controls.target.copy(CAM_PRESETS.overviewLook);
+
+        controls.addEventListener("start", () => {
+          camFlight.active = false; tw = null;
+        });
+
+        // Bright, warm-white hall lighting
+        scene.add(new THREE.HemisphereLight(0xFFF8EC, 0x8A8378, 0.95));
+        const keyLight = new THREE.DirectionalLight(0xFFF1D6, 1.15);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.set(2048, 2048);
+        Object.assign(keyLight.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, far: 100 });
+        keyLight.shadow.bias = -0.0005;
+        keyLight.position.set(14, 34, 22);
+        scene.add(keyLight);
+        [[0, 11, -6], [0, 11, 12], [0, 11, 24]].forEach((p) => {
+          const pl = new THREE.PointLight(0xFFE9C4, 0.55, 42);
+          pl.position.set(p[0], p[1], p[2]);
+          scene.add(pl);
+        });
+
+        raycaster = new THREE.Raycaster();
+        pointerVec = new THREE.Vector2();
+
+        buildModernAuditoriumScene();
+
+        window.addEventListener("resize", () => {
+          if (!container) return;
+          camera.aspect = container.clientWidth / container.clientHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(container.clientWidth, container.clientHeight);
+          if (bkOpen && stageScreenGroup) glideScreen(true, 1, true);
+        });
+
+        // Mobile-First Tap Detection (< 12px movement threshold)
+        const canvasEl = renderer.domElement;
+        let downX = 0;
+        let downY = 0;
+
+        canvasEl.addEventListener("pointerdown", (e) => {
+          downX = e.clientX;
+          downY = e.clientY;
+        });
+
+        canvasEl.addEventListener("pointermove", (e) => {
+          if (state.viewMode !== "INTERIOR" || e.pointerType === "touch" || e.buttons) return hoverSeat(null);
+          const rect = canvasEl.getBoundingClientRect();
+          pointerVec.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+          raycaster.setFromCamera(pointerVec, camera);
+          const h = raycaster.intersectObjects(dateSeatHitboxes.concat(scheduleBtnHitbox), false);
+          const sch = h.length > 0 && h[0].object === scheduleBtnHitbox;
+          schedHover = sch && !bkOpen;
+          hoverSeat(h.length && !sch ? h[0].object.parent : null, e);
+          if (sch) renderer.domElement.style.cursor = "pointer";
+        });
+        canvasEl.addEventListener("pointerleave", () => { schedHover = false; hoverSeat(null); });
+
+        canvasEl.addEventListener("pointerup", (e) => {
+          const moveDist = Math.hypot(e.clientX - downX, e.clientY - downY);
+          if (moveDist >= 12) return;
+          if (state.viewMode !== "INTERIOR") return;
+
+          const rect = canvasEl.getBoundingClientRect();
+          pointerVec.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointerVec.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointerVec, camera);
+
+          const hits = raycaster.intersectObjects(dateSeatHitboxes.concat(scheduleBtnHitbox), false);
+          if (bkOpen) return;
+          if (hits.length > 0 && hits[0].object === scheduleBtnHitbox) { openBooked(); return; }
+          if (hits.length > 0) {
+            const iso = hits[0].object.userData.isoDate;
+            bounce = { iso, t0: clock.getElapsedTime() };
+            selectDate(iso, true);
+            showToast(`Selected ${formatFullDate(iso)}`, "info");
+          }
+        });
+      }
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const elapsed = clock.getElapsedTime();
+        const dt = Math.min(clock.getDelta ? 0.016 : 0.016, 0.05);
+
+        // Cubic ease-in-out camera tween (optionally along a quadratic Bezier curve)
+        if (tw) {
+          const t = Math.min(1, (elapsed - tw.t0) / tw.dur);
+          const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+          if (tw.c) {
+            const a = 1 - e;
+            camera.position.set(
+              a * a * tw.p0.x + 2 * a * e * tw.c.x + e * e * tw.p1.x,
+              a * a * tw.p0.y + 2 * a * e * tw.c.y + e * e * tw.p1.y,
+              a * a * tw.p0.z + 2 * a * e * tw.c.z + e * e * tw.p1.z
+            );
+          } else camera.position.lerpVectors(tw.p0, tw.p1, e);
+          controls.target.lerpVectors(tw.l0, tw.l1, e);
+          if (t >= 1) tw = null;
+        }
+
+        if (scrAnim) {
+          const a = scrAnim, t = Math.min(1, (performance.now() - a.t0) / a.dur);
+          const e = a.out ? 1 - Math.pow(1 - t, 3) : t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+          stageScreenGroup.position.lerpVectors(a.p0, a.p1, e);
+          stageScreenGroup.quaternion.copy(a.q0).slerp(a.q1, e);
+          stageScreenGroup.scale.lerpVectors(a.s0, a.s1, e);
+          const ss = (x, y) => { const k = Math.min(1, Math.max(0, (t - x) / (y - x))); return k * k * (3 - 2 * k); };
+          if (a.front) { // screen morphs into the schedule tab as it flies forward
+            panelOp = a.op0 + (1 - a.op0) * ss(0.25, 0.85);
+            ledFade = a.led0 * (1 - ss(0.1, 0.7));
+            backVis = a.back0 * (1 - ss(0, 0.35));
+          } else {       // ...and reverts to the live stage display as it docks
+            panelOp = a.op0 * (1 - ss(0, 0.4));
+            ledFade = a.led0 + (1 - a.led0) * ss(0.2, 0.9);
+            backVis = a.back0 + (1 - a.back0) * ss(0.6, 1);
+          }
+          applyScreenFx(); syncScheduleToScreen();
+          if (t >= 1) { scrAnim = null; if (a.done) a.done(); }
+        } else if (bkOpen) syncScheduleToScreen();
+        if (dimPlane) {
+          dimPlane.material.opacity += (dimTarget - dimPlane.material.opacity) * 0.1;
+          dimPlane.visible = dimPlane.material.opacity > 0.01;
+        }
+        // Equipment feedback
+        Object.keys(fxT).forEach((k) => { fxC[k] += (fxT[k] - fxC[k]) * 0.07; });
+        if (projCone) { projCone.material.opacity = 0.09 * fxC.proj; projCone.visible = fxC.proj > 0.02; }
+        fans.forEach((f) => { f.rotor.rotation.y += dt * f.speed * (0.5 + 1.7 * fxC.ac); });
+        balloons.forEach((b) => {
+          b.g.rotation.z = Math.sin(elapsed * 0.9 + b.ph) * b.amp;
+          b.g.rotation.x = Math.cos(elapsed * 0.7 + b.ph * 1.3) * b.amp * 0.7;
+          b.g.position.y = b.y0 + Math.sin(elapsed * 1.3 + b.ph) * 0.035;
+        });
+        spkGrilles.forEach((m) => { m.opacity = 0.15 + 0.6 * fxC.snd * (0.5 + 0.5 * Math.sin(elapsed * 6)); });
+        if (screenGlow) screenGlow.material.opacity += ((0.12 + 0.55 * fxScreenGlow) - screenGlow.material.opacity) * 0.08;
+        if (podSpot) podSpot.intensity = 0.25 + 1.6 * fxC.mic;
+        if (podGlow) podGlow.emissiveIntensity = 0.15 + 1.2 * fxC.mic;
+
+        // Seats: wave pop-in, hover lift + rim glow, selected pulse
+        dateSeatVisualGroups.forEach((g) => {
+          const u = g.userData;
+          if (u.popDelay !== undefined) {
+            const t = (elapsed - popStart - u.popDelay) / 0.5;
+            if (t <= 0) g.scale.setScalar(0.001);
+            else if (t >= 1) { g.scale.setScalar(1); delete u.popDelay; }
+            else { const x = t - 1; g.scale.setScalar(Math.max(0.001, 1 + 2.70158 * x * x * x + 1.70158 * x * x)); }
+          }
+          if (u.iso) {
+            // click / tap bounce: 1.0 -> 1.08 -> 1.0
+            let bs = 1;
+            if (bounce && bounce.iso === u.iso) {
+              const bt = (elapsed - bounce.t0) / 0.38;
+              if (bt >= 0 && bt < 1) { const bp = bt < 0.3 ? bt / 0.3 : 1 - (bt - 0.3) / 0.7; bs = 1 + 0.08 * Math.sin(bp * Math.PI / 2); }
+            }
+            if (u.popDelay === undefined) g.scale.setScalar(bs);
+
+            u.hoverT += ((g === hovered ? 1 : 0) - u.hoverT) * 0.18;
+            g.position.y = u.baseY + u.hoverT * 0.55 + (u.sel ? Math.sin(elapsed * 3) * 0.08 : 0);
+            u.mats.forEach((m) => { m.emissiveIntensity = u.hoverT * 0.7; });
+            if (u.ring) {
+              const rp = 0.5 + 0.5 * Math.sin(elapsed * 7);
+              u.ring.visible = u.hoverT > 0.02;
+              if (u.ring.visible) {
+                u.ring.material.opacity = u.hoverT * (0.55 + 0.4 * rp);
+                const rs = 1 + 0.12 * rp;
+                u.ring.scale.set(rs, rs * 0.8, 1);
+                // keep the ring on the riser floor while the seat lifts
+                u.ring.position.y = (u.floorY + 0.04 - g.position.y) / Math.max(0.5, g.scale.y);
+              }
+            }
+            if (u.cap) {
+              const p = 0.5 + 0.5 * Math.sin(elapsed * 4);
+              u.cap.material.emissiveIntensity = 0.4 + 0.8 * p;
+              u.cap.scale.set(1 + 0.04 * p, 1 + 0.6 * p, 1);
+              if (u.frameMat) u.frameMat.emissiveIntensity = 0.5 + 0.7 * p;
+            }
+          }
+        });
+
+        const nowMs = performance.now();
+        if (state.viewMode === "INTERIOR" && (nowMs - ledLast > 55 || scrAnim)) { ledLast = nowMs; drawLED(); }
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      // =========================================================================
+      // DATE SELECTION, MONTH SWITCHING & BOTTOM DOCK SYNC
+      // =========================================================================
+      function selectDate(iso, glide) {
+        state.selectedDate = iso;
+        const [y, m] = iso.split("-").map(Number);
+        state.calYear = y;
+        state.calMonth = m - 1;
+
+        rebuildCenterCalendarSeats(false);
+        syncDockAndStage();
+        if (glide) glideToSeat(iso);
+      }
+
+      function changeMonth(delta) {
+        state.calMonth += delta;
+        if (state.calMonth < 0) {
+          state.calMonth = 11;
+          state.calYear--;
+        } else if (state.calMonth > 11) {
+          state.calMonth = 0;
+          state.calYear++;
+        }
+
+        const daysInNewMonth = new Date(state.calYear, state.calMonth + 1, 0).getDate();
+        const currentDay = Math.min(Number(state.selectedDate.split("-")[2]), daysInNewMonth);
+        state.selectedDate = `${state.calYear}-${String(state.calMonth + 1).padStart(2, "0")}-${String(currentDay).padStart(2, "0")}`;
+
+        rebuildCenterCalendarSeats(true);
+        syncDockAndStage();
+      }
+
+      function syncDockAndStage() {
+        const monthShort = new Date(state.calYear, state.calMonth, 1).toLocaleDateString("en-US", {
+          month: "short",
+          year: "numeric",
+        });
+        document.getElementById("topMonthLabel").textContent = monthShort;
+
+        const readableDate = formatFullDate(state.selectedDate);
+        document.getElementById("dockSelectedDate").textContent = readableDate;
+
+        const [y, m, d] = state.selectedDate.split("-").map(Number);
+        const isSun = new Date(y, m - 1, d).getDay() === 0;
+        const dateBookings = state.bookings.filter(
+          (b) => b.date === state.selectedDate && b.status === "CONFIRMED"
+        );
+
+        const badgeEl = document.getElementById("dockStatusBadge");
+        const summaryEl = document.getElementById("dockEventSummary");
+        const bookBtn = document.getElementById("btnOpenBookDrawer");
+
+        if (dateBookings.length > 0) {
+          const primary = dateBookings[0];
+          badgeEl.textContent = "Booked";
+          badgeEl.className =
+            "px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-blue-500/20 text-blue-300 border border-blue-400/40 shrink-0";
+
+          summaryEl.innerHTML = `
+            <span class="font-bold text-white">${escapeHTML(primary.department)}:</span>
+            ${escapeHTML(primary.title)} (${formatTime12h(primary.startTime)} – ${formatTime12h(primary.endTime)})
+            <button type="button" onclick="window.openReceiptById('${escapeHTML(primary.id)}')" class="text-amber-400 font-extrabold underline ml-1">Receipt</button>
+          `;
+          bookBtn.textContent = "View / Add Slot";
+
+          updateStageLEDScreen(
+            primary.title,
+            `${readableDate} • ${primary.department} (${formatTime12h(primary.startTime)} – ${formatTime12h(primary.endTime)})`,
+            "BOOKED"
+          );
+        } else if (isSun) {
+          badgeEl.textContent = "Sunday";
+          badgeEl.className =
+            "px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-rose-500/20 text-rose-300 border border-rose-400/40 shrink-0";
+          summaryEl.textContent = "Sunday Institutional Holiday • Special approval required";
+          bookBtn.textContent = "Book Hall";
+
+          updateStageLEDScreen(
+            "SUNDAY — INSTITUTIONAL HOLIDAY",
+            `${readableDate} • SPECIAL PERMISSION ONLY`,
+            "SUNDAY"
+          );
+        } else {
+          badgeEl.textContent = "Available";
+          badgeEl.className =
+            "px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 shrink-0";
+          summaryEl.textContent = "Tap any numbered seat in 3D to select date • Hall free all day";
+          bookBtn.textContent = "Book Hall";
+
+          updateStageLEDScreen(
+            "AVAILABLE FOR BOOKING",
+            `${readableDate} • 500-SEAT CENTRAL AUDITORIUM OPEN`,
+            "FREE"
+          );
+        }
+      }
+
+      // =========================================================================
+      // TIME DROPDOWNS & RECEIPT MODAL
+      // =========================================================================
+      function populateTimeSelects() {
+        const startSel = document.getElementById("inpStartTime");
+        const endSel = document.getElementById("inpEndTime");
+        let opts = "";
+        for (let h = 8; h <= 18; h++) {
+          for (const m of [0, 30]) {
+            if (h === 18 && m === 30) continue;
+            const val = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+            opts += `<option value="${val}">${formatTime12h(val)}</option>`;
+          }
+        }
+        startSel.innerHTML = opts;
+        endSel.innerHTML = opts;
+        startSel.value = "09:30";
+        endSel.value = "13:00";
+      }
+let isConfirmingBooking = false;
+
+function initReceiptConfirmHandler() {
+  const confirmBtn = $("rcptConfirmBtn");
+  if (!confirmBtn || confirmBtn.dataset.bound === "1") return;
+  confirmBtn.dataset.bound = "1";
+
+  confirmBtn.addEventListener("click", async () => {
+    if (isConfirmingBooking) return;
+    const admin = getAdminSession();
+    if (!admin) return;
+
+    const b = state.bookings.find((x) => x.id === rcptId);
+    if (!b) return;
+
+    isConfirmingBooking = true;
+    confirmBtn.disabled = true;
+    try {
+      const idx = state.bookings.findIndex((x) => x.id === rcptId);
+      if (idx === -1) return;
+      const booking = state.bookings[idx];
+      const res = await fetch("/api/bookings/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: state.bookings[idx].id,
+          confirmed_by: admin.email,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`Confirm failed (${res.status})`);
+      }
+      const data = await res.json();
+      state.bookings[idx] = data.booking || {
+        ...state.bookings[idx],
+        status: "CONFIRMED",
+        confirmed_by: admin.email,
+      };
+
+      $("receiptModal").classList.add("hidden");
+      rebuildCenterCalendarSeats(false);
+      syncDockAndStage();
+      showToast("Booking confirmed", "success");
+    } catch (err) {
+      showToast(err?.message || "Could not confirm booking", "error");
+    }
+  });
+}
+async function sendBookingDecisionEmail(bookingId, status, adminEmail, note = "") {
+  const res = await fetch("/api/bookings/decision", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: bookingId, status, admin_email: adminEmail, note }),
+  });
+  if (!res.ok) throw new Error(`Decision failed (${res.status})`);
+  return res.json();
+}
+function openReceipt(booking) {
+  rcptId = booking.id;
+  initReceiptConfirmHandler();
+
+  const modal = document.getElementById("receiptModal");
+  const body = document.getElementById("receiptBody");
+  const waBtn = document.getElementById("whatsappShareLink");
+
+  const dateStr = formatFullDate(booking.date);
+  const timeStr = `${formatTime12h(booking.startTime)} – ${formatTime12h(booking.endTime)}`;
+  const facStr = (booking.facilities || []).join(", ") || "Standard Hall";
+  const statusRaw = String(booking.status || "PENDING").trim().toUpperCase();
+  const canCancel = statusRaw === "CONFIRMED" || statusRaw === "PENDING";
+  const isAdmin = Boolean(getAdminSession());
+  const isPending = statusRaw === "PENDING";
+
+  const confirmBtn = $("rcptConfirmBtn");
+  if (confirmBtn) {
+    const showConfirm = isAdmin && isPending;
+    confirmBtn.classList.toggle("hidden", !showConfirm);
+    confirmBtn.style.display = showConfirm ? "inline-flex" : "none";
+  }
+
+  const cancelRow = $("cancelRow");
+  if (cancelRow) {
+    cancelRow.classList.toggle("hidden", !canCancel);
+    cancelRow.style.display = canCancel ? "flex" : "none";
+  }
+
+  const statusClass =
+    statusRaw === "CONFIRMED"
+      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+      : statusRaw === "PENDING"
+        ? "bg-amber-50 border-amber-200 text-amber-800"
+        : "bg-rose-50 border-rose-200 text-rose-800";
+
+  body.innerHTML = `
+    <div class="flex items-center justify-between p-2.5 rounded-xl border font-extrabold ${statusClass}">
+      <span>STATUS: ${escapeHTML(statusRaw)}</span>
+      <span>ID: ${escapeHTML(booking.id)}</span>
+    </div>
+    <div class="space-y-2 text-slate-700">
+      <div class="flex justify-between border-b border-slate-100 pb-1.5">
+        <span class="text-slate-400 font-bold">Event Title</span>
+        <span class="font-extrabold text-slate-900 text-right">${escapeHTML(booking.title)}</span>
+      </div>
+      <div class="flex justify-between border-b border-slate-100 pb-1.5">
+        <span class="text-slate-400 font-bold">Department</span>
+        <span class="font-extrabold text-purple-800">${escapeHTML(booking.department)}</span>
+      </div>
+      <div class="flex justify-between border-b border-slate-100 pb-1.5">
+        <span class="text-slate-400 font-bold">Date &amp; Time</span>
+        <span class="font-extrabold text-slate-900">${dateStr} | ${timeStr}</span>
+      </div>
+      <div class="flex justify-between border-b border-slate-100 pb-1.5">
+        <span class="text-slate-400 font-bold">Coordinator</span>
+        <span class="font-bold text-slate-800">${escapeHTML(booking.coordinatorName)} ${booking.coordinatorPhone ? "(" + escapeHTML(booking.coordinatorPhone) + ")" : ""}</span>
+      </div>
+      <div class="flex justify-between border-b border-slate-100 pb-1.5">
+        <span class="text-slate-400 font-bold">Expected Audience</span>
+        <span class="font-bold text-slate-800">${escapeHTML(booking.attendees || 250)} Seats</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-slate-400 font-bold">Equipment</span>
+        <span class="font-bold text-slate-800 text-right">${escapeHTML(facStr)}</span>
+      </div>
+    </div>
+    <p class="text-[11px] text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+      Note: 500-seat Central Auditorium reserved. Please vacate 30 minutes prior to the next scheduled event for setup &amp; cleanup.
+    </p>
+  `;
+
+  const waMsg = encodeURIComponent(
+    `*SIET CENTRAL AUDITORIUM — BOOKING ${statusRaw}*\n` +
+    `Booking ID: *${booking.id}*\n` +
+    `Event: *${booking.title}*\n` +
+    `Department: *${booking.department}*\n` +
+    `Date: *${dateStr}*\n` +
+    `Time: *${timeStr}*\n` +
+    `Coordinator: ${booking.coordinatorName} (${booking.coordinatorPhone})\n` +
+    `Venue: Shridevi Institute of Engineering & Technology, Tumakuru`
+  );
+  waBtn.href = `https://wa.me/?text=${waMsg}`;
+
+  $("rcptPin").value = "";
+  $("rcptEmail").value = "";
+
+  modal.classList.remove("hidden");
+}
+
+window.openReceiptById = function (id) {
+  const found = state.bookings.find((b) => b.id === id);
+  if (found) openReceipt(found);
+};
+      // =========================================================================
+      // CAMERA, HOVER, EQUIPMENT FX, TIMELINE, GOOGLE SYNC, CANCEL, CELEBRATION
+      // =========================================================================
+      const $ = (id) => document.getElementById(id);
+      let tw = null, hovered = null, popStart = 0, rcptId = null;
+      let fans = [], spkGrilles = [], projCone, podSpot, podGlow, balloons = [], bounce = null;
+      const fxT = { proj: 1, snd: 1, ac: 1, mic: 1 };
+      const fxC = { proj: 1, snd: 1, ac: 1, mic: 1 };
+
+      function flyTo(pos, look, dur, ctrl, fromPos, fromLook) {
+        if (fromPos) camera.position.copy(fromPos);
+        if (fromLook) controls.target.copy(fromLook);
+        tw = {
+          t0: clock.getElapsedTime(), dur,
+          p0: camera.position.clone(), l0: controls.target.clone(),
+          p1: pos.clone(), l1: look.clone(), c: ctrl ? ctrl.clone() : null,
+        };
+      }
+
+      function setView(name) {
+        const P = CAM_PRESETS;
+        const v = { overview: [P.overviewPos, P.overviewLook], stage: [P.stagePos, P.stageLook], podium: [P.podiumPos, P.podiumLook] }[name];
+        flyTo(v[0], v[1], 1.6);
+        document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
+      }
+
+      function glideToSeat(iso) {
+        const g = dateSeatVisualGroups.find((x) => x.userData.iso === iso);
+        if (!g) return;
+        flyTo(camera.position.clone().lerp(g.position, 0.1), controls.target.clone().lerp(g.position, 0.3), 1.0);
+      }
+
+      function hoverSeat(g, e) {
+        hovered = g || null;
+        const tip = $("seatTip");
+        if (renderer) renderer.domElement.style.cursor = g ? "pointer" : "";
+        if (!g || !e) { tip.classList.add("hidden"); return; }
+        const iso = g.userData.iso;
+        const bk = state.bookings.filter((b) => b.date === iso && b.status === "CONFIRMED");
+        const pd = state.bookings.filter((b) => b.date === iso && b.status === "PENDING");
+        const st = bk.length ? "Booked" : pd.length ? "Pending" : g.userData.status === "SUNDAY" ? "Sunday holiday" : "Available";
+        const col = bk.length ? "text-blue-300" : pd.length ? "text-amber-300" : st === "Sunday holiday" ? "text-rose-300" : "text-emerald-300";
+        tip.innerHTML = `<div class="font-extrabold">${formatFullDate(iso)}</div><div class="font-bold ${col}">${st}</div>` +
+          bk.map((b) => `<div class="text-slate-300">${escapeHTML(b.title)}</div>`).join("");
+        tip.style.left = Math.min(e.clientX + 14, innerWidth - 250) + "px";
+        tip.style.top = e.clientY + 16 + "px";
+        tip.classList.remove("hidden");
+      }
+
+      function applyEquipmentFx() {
+        fxT.proj = $("chkProjector").checked ? 1 : 0;
+        fxT.snd = $("chkSound").checked ? 1 : 0;
+        fxT.ac = $("chkAc").checked ? 1 : 0;
+        fxT.mic = $("chkMics").checked ? 1 : 0;
+      }
+
+      function renderTimeline() {
+        const S = 480, W = 600;
+        const date = $("inpEventDate").value || state.selectedDate;
+        const pct = (m) => Math.max(0, Math.min(100, ((m - S) / W) * 100));
+        const seg = (a, z, c) => `<i class="tl-${c}" style="left:${pct(a)}%;width:${pct(z) - pct(a)}%"></i>`;
+        let h = "";
+        state.bookings.filter((b) => b.date === date && b.status === "CONFIRMED").forEach((b) => {
+          const a = timeToMins(b.startTime), z = timeToMins(b.endTime);
+          h += seg(a - BUFFER_MINS, a, "buf") + seg(a, z, "bk") + seg(z, z + BUFFER_MINS, "buf");
+        });
+        const s1 = timeToMins($("inpStartTime").value), e1 = timeToMins($("inpEndTime").value);
+        if (e1 > s1) h += seg(s1, e1, "new");
+        $("drawerTimeline").innerHTML = `<div class="tl-track">${h}</div>
+          <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>8 AM</span><span>1 PM</span><span>6 PM</span></div>
+          <div class="flex gap-3 text-[10px] text-slate-300 mt-0.5"><span><b class="text-emerald-400">&#9632;</b> Free</span><span><b class="text-rose-500">&#9632;</b> Booked</span><span><b class="text-amber-500">&#9632;</b> 30-min cleanup</span><span><b class="text-purple-400">&#9632;</b> Your slot</span></div>`;
+      }
+
+      async function syncRemote(silent) {
+        const btn = $("btnSync");
+        if (btn) btn.classList.add("syncing");
+        try {
+          const res = await fetch(`${BOOKING_JSON_URL}?t=${Date.now()}`, {
+            cache: "no-store",
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const bookings = await res.json();
+          if (!Array.isArray(bookings)) throw new Error("Invalid booking.json format");
+          state.bookings = bookings;
+          if (!silent) showToast("Synced with booking.json", "success");
+        } catch (err) {
+          console.warn(err);
+          state.bookings = await loadBookings();
+          if (!silent) showToast("Could not read booking.json", "error");
+        } finally {
+          if (btn) btn.classList.remove("syncing");
+          rebuildCenterCalendarSeats(false);
+          syncDockAndStage();
+        }
+      }
+
+      function setBusy(b) {
+        const btn = $("submitBookingBtn");
+        btn.disabled = b;
+        btn.innerHTML = b ? '<span class="spin"></span>Syncing with Google…' : "Confirm Booking";
+      }
+
+      async function cancelBooking() {
+        const b = state.bookings.find((x) => x.id === rcptId);
+        if (!b) return;
+        const email = $("rcptEmail").value.trim();
+        const password = $("rcptPin").value;
+
+        const auth = await verifyRegistrationCredentials(email, password);
+        if (!auth.ok) {
+          return showToast(auth.message, "error");
+        }
+      
+        if (APPS_SCRIPT_URL) {
+          try {
+            const r = await fetch(APPS_SCRIPT_URL, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({
+                action: "cancel",
+                booking_id: rcptId,
+                coordinator_email: email,
+                auth_pin: password,
+              }),
+            });
+            const d = await r.json();
+            if (d.status !== "ok") return showToast(d.message || "Cancel failed", "error");
+          } catch (e) {
+            return showToast("Network error: not cancelled", "error");
+          }
+        }
+        b.status = "CANCELLED";
+        saveBookings(state.bookings);
+        notifyAdminOfBooking(bookings)
+        $("receiptModal").classList.add("hidden");
+        rebuildCenterCalendarSeats(false);
+        syncDockAndStage();
+        showToast("Booking cancelled", "success");
+      }
+
+      function celebrate() {
+        const c = document.createElement("canvas");
+        c.width = innerWidth; c.height = innerHeight;
+        c.style.cssText = "position:fixed;inset:0;z-index:60;pointer-events:none";
+        document.body.appendChild(c);
+        const g = c.getContext("2d");
+        const cols = ["#F59E0B", "#7E22CE", "#10B981", "#FDE68A", "#E11D48"];
+        const P = Array.from({ length: 90 }, () => ({ x: innerWidth / 2, y: innerHeight * 0.6, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 16 - 4, s: 4 + Math.random() * 5, c: cols[(Math.random() * 5) | 0], r: Math.random() * 6 }));
+        const t0 = performance.now();
+        (function f(n) {
+          const t = (n - t0) / 1800;
+          g.clearRect(0, 0, c.width, c.height);
+          P.forEach((p) => {
+            p.vy += 0.4; p.x += p.vx; p.y += p.vy; p.r += 0.2;
+            g.globalAlpha = Math.max(0, 1 - t); g.fillStyle = p.c;
+            g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore();
+          });
+          if (t < 1) requestAnimationFrame(f); else c.remove();
+        })(t0);
+      }
+
+
+      const LOGO_SRC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5OjcBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIAb8BvwMBIgACEQEDEQH/xAAcAAEAAgIDAQAAAAAAAAAAAAAABgcBBQMECAL/xABYEAABAwMBBAQICQYJCgQHAAABAAIDBAURBgcSITETQVFhFCJxgZGhscEIFTI2N1JydNEjM0Jic7IkNENTgoOSs+EWJTVFdYSiw9LwFzhUZCZVVmOTwtP/xAAaAQEAAwEBAQAAAAAAAAAAAAAAAQMEAgUG/8QAKBEBAAICAQQCAgEFAQAAAAAAAAECAxESBCExQRMyIlFhBRQzUnEj/9oADAMBAAIRAxEAPwC8UREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBEWEGVhfL5GsaXPcGtHMk4Cj9z1pY7e4sfWCaQc2QDex5+SiZ0mImfCRZTPkVeTbRZ6hxZabTJK48t7Lj6GrDbjr+v4w0MdK0/pOjazH9ok+pc849O/it77LEz3JlV+LZr2bxn3aOPuDm+5qGz67bxbeGOPYXj/AKVPL+D44/2hYGUyq8c7aFRccRVQHYIz+BXwNc3ygdu3mylgHNwY5nt4etOR8U+pWNlZUQt20CzVOBUukpHHrkblvpCk1LW01ZGJaSeKaMjg+N4cPUpiYlzNZjy7KLAPBZUuRERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEWMrWX290NlpOnrJQCR4kYPjPPcEnXtMRudQ2MkjI2F73ta0DJc44AUK1BtBpKPehtLG1k3LpCcRg+/zKF6g1PcL/AD9FkxU5OGU8efGOeGe0qS6U0FvBtVfGnjxZTD/9vwVXObdoaIxVp3yNJCzU2sJTl8rqbPFx8SEeTt9allm2eW6kAfcXvrJfqnxWDzDn5yplDCyGNscTGsY0Ya1owAF94UxTXlXbNM9o7OClpKelZu00EcTexjQFz4WUVioREQYwvmRjZGlr2hzT1EZC+0QRm7aKs1yy/oDTTH+Up/F9I5FQu46UvunJDV2uaWWFvHfp8hw7y3r9atnCwRlcTSFlctoVpYtos8bmw3qLpGfz8Yw4fab1+ZWDbrhS3KBtRRVDJoj1tdy8vYo/qjRdJd2unpsU1Z9do8V/2h71WzZLtpa6uaHPpp2HiDxZIPYQudzXtK2KUy/XtK8wQvpRTSmsaW9gQVOKetx+bJ4P+z+ClWVZE7UWrNZ1LKIilyIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAsHki1eor1BZLc+qnOTyjjHN7uxRM6TETM9nX1TqKCw0RkcBJUvBEMOcbx7T3KnrlcKu713hNW90kz3BoA5DsaAvm6XCoulbLW1bt6SQ8ccQ0dQHcFOdm+mwQLzWs5/wAWY4Zx2u9wVMzN51DbWsYabny2WidIMtkba64NDq1wy1hHCEfipoBjksADAX0roiI8MdrTadyIiwpcsoiICxldC+XH4rtVTWlod0LC7dJxldfTt+pb9QippSWuBxJE75Ubuw/io36cTesW477twiwCsqXYiwSmUBajUVgpb5RuhqBuyAfkpWjiw/h3LbpjgomNpiZjvCg7pbqmzXB1NUgsljO81zeGR1OBVhaH1l4cW266vAqhwilPAS9x/W9q3Wr9PR363lrQ1tVECYHnt7D3FUzI18Mro5WuZKx2HNPAtcFRO6S211nrqfL0MDlZUL0Fqk3aE0Na7+Gwt4H+db2+XtUzyr4ncbY7Vms6llERS5EREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREHxLIyKNz5HBrWglxPUFSerr66+XR0oyKaLxYGd31vKVM9pt68Ho2WuAnpKjxpSOpg6vOVWKoy29Q29Nj7cpbfStnde7zDS4PQNO/MR1NHV5TyV3wxsijbGxoa1gw0AcAFEdmlq8EsYrJG4mrDvgkcQwcG/j51MW8l3jrqFGe/KzKIisUuldLlS2um8JrZeih3g0vwSBlcVuvltuf8RrIZj9Vr+PoXJeqKO4WyppJRls0bm+Q4Xn8CSCQ+M+OaN2N5p3SHDsKrvfiwdX1duntHbcS9GBwWTyVeaD1nLWTstl1fvSu4QzE/L7j3qbXC4wW5kT6lwa2WVsQP6x5LuLRLTiz0y05x4QzavczFQ01tjdh079+Tj+g3q9OPQodoi7PtWoKZ29iCd3RSjtB5HzFdvaXI5+qZGuJ3WQsDc9ijlE18lXTxx/LdMwN8u8FRa35vC6jNb+73HqXohvJCVrpLtR09xhts0wbUyx77A7k7HA+fuWj2hX99ntIhpnbtVUnda76g63K+Z1G3vXzVpWbT6Z1Lrehs73U8LTV1TebGOw1v2ittpW41N2stPX1cccT5wXNYzJAbnhxKoc8SSeJPMnmVeeiQRpK1A8/BmexcUvylg6PqrZ8k78N6EQckVj1GD3qstptj6CaO70zfFlO5OB1O6nefl6FZy6V3oI7lbqijl+TMwtz2HqK5tG407x3mltqIpKmejqYqmnkLJo3BzHdhV26bvEV8tUNYwBryMSsz8l45hUfPC+mnkp5W7skTyxw7wcKSaAvZtV5bDK7FLVERvH1Xfou93nVGO2p1Lbnx868oXGi+WnK+lpeeIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgLjmlbDG6R5w1gJce4LkUW2i3A0Om5GRnEtU8QtweQPFx9APpUTOodVjcxCrb7cH3W71Va8k9K87o7GjgB6AuvRU7qysgpmc5ZGs4d5XApFs+pvCdV0nDIhD5D5m4HrIWWO9np2/Gk6XDSQMp6aKCMYZGwNaOwBcyBYOVqh5Xl9LGVxunjZ8t7R51kPa4Za4FSjlD6dxVKa9tTrXqGYhpENSeljIHD9YelTjU2tKmyVXQus8uD8iWWQBr/JjKjFy1xT3iAwXWyxSxcxuykOb5Djgqr6mNPM67JhyV+OZ1KI0kj4qmGSInpWPaW47cqbbUroZp6W2tJAib00uD+keXvX1pC3aWuNxilppaplTEd9tNUkccdn1sKL6rmfNqW5PeTnp3N8w4D2Lj61YJicPTzqfMpNDbTrexxTxTtZd6IdFI5/KUDlny/itlpLRD7XUi5Xh8Zliy6OJpy1neT1lR/ZhVup9Sugyejnp3bw72kEH0Z9KmWt7wwaNmqaKXeFSRE1wPLJwfeuq61tswRivj+e0d4Vxqa8vut/mronua1jt2Ag8WtbyPv867erbjNeaO0XCQ43oXxSAchI13H081GhgDhwHUrF0LaaS8aTrKe4tPQeEFzHg4LSAMkHqXNd23DDhm+e1q78q+ggkqpmU8DS6WV24xo6yVf9opRQ22mpB/IxNZ6Aqkqr1brPUyR6YpRvty0103jOP2c8gtPPertVSEzXKte88g2ZzfUClZii3p8uPpJmPMyv/eCyDlRnRlsrbZbBLdK2eaaUbxjlkLxGOzj1rfeF0/Lp4s/bCviXuUycqxM9nYQrDXA8uSypWKf2kUIo9SPla3DKlgk8/I+5Rbz4PUR1KytrNKHUVBVgcY5TGT3EZ9oVahZMkas9Lp55U7rs0ZdTd7DTzvOZmDo5ftDr8/Nb5VbsquPQ3Kotz3ENnj6Rg6t5uM+o+pWkFppO4YcteN5gREXSsREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREGCqx2r1e/cKOkB4RRmQjvdw9ys4ql9fTmfVVaOqItYPMFVlnUL+nru6PBTXZVGHXyqkx8inx6XD8FClOdk5HxtXjrMDfaqcf2bM/+OVor4kGWkdRHFfawQtbzFT7QtNvtsja+kfKaSR2JGukc7o3HvPUVEqS5V9G8Ppa2ohIOcskPsV9XOgguVFPR1TN6GZpa5UpfNN3GzVb4ZIJJYv0JmMyHjzcj3KnJEx3h4fX4L0v8mPwk9lvjNWUr7Hfg01L25p6hrceMBz7ioTcqCottbJSVbNyWM47iOojuK3GjbTcZtQUE8dJO2KKYOfK5mGgYPapvr+WzMZCbvbKqY8o6iDxd3PVvZ9RUceVdy5+K2fBzv2mPaqoaiSlmZUwO3ZIjvMPYQp7qvR1VXvbdrVG176hofNBnB3iBxGVqLZXaOpqhr6m2V8nHgZnh7W/0QfxVm2S/2m7sxbqlji0cYyC1zR5DxSlYmNS66TBitWaWtEq+ZaZNG2ea51rm/GdSw01PE056Pe4knvwP+8rr6UJvdmrtNyybsjvy9M49TgeI9PtK59qlY+a+Q0uT0cEIIHVk9fqWg0rVPo9R2+aM8TMGEdodwPtUTMRbSq96488Yq/Xw5abSt5qa91GKGSORjsPe8YY3vzyPmU61DQ/5N7PZaOjcc+K2SQczvuG8fX6FJ7xeKGzU3hFxnbG3kBzc49gA4lQC97RI62GWlgtTJaZ/inwl3Bw+yF3qtIa5xdP00Wjl3lAsYwDyW7ssDKCIXuviL4onYpYncOml6j9kc1tdHUdNfLoB8QU/QxnekkMz91vYMHIJ7lt9p1qrJTQPoaN8lLAxzXCJvBh4dQ7lXFdRyYcfTWjHOaO+vCG3XUF1ushdV1km6eUUbt1g8w966dBSVNwrIaWka580jsNAJ9JPYFyUVqr66YQ0tJNI8nGAwgDyk8lbGi9KssNOZajdkrpB47xyYPqhKxa07TgwZs+TdvDYaXsxslA2B9VPO88XmSQuAP6oPILdIi0voa1isahE9pjA7TDz1tmYR6f8VUSuHaQ4DS0+RzkYB6VTyz5fL0el+raaYrDQ3+hnzwEwa7yHh71eg5LzvvFvjN5jiPKvQNvmFRQ08w5SRNf6QCusU+lfVR3iXZREVzIIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiDDuSojUrzJqK5uJz/CpB6Dj3K91Ql9BF8uIPPwqX94qnL4aul+0uipfsvm6PUroz/K07gPKCCogtvpKrFDqOgnccN6Xdce5wx71VTtZryxukwvILK+c9nJdK63eitMBnr6hkLOrePFx7AOta3kzaIjcu4/Ja4NOCRwPPCqrW0+qLTWB1RdJnUkp/JvgaGNB+qccc+UrZ3DafAyQtt9vfMB+lK/cB83FdV2uLffaeS332h8GhlGBMx+8GHqPLIVdrRMa283qOow5Y4VvqUWp9U32B+9FdKjySEPHoOVMrBqmHU0L7LfoYxLM3DJGcGv/AAKg16s1ZZ5+jqGF0R4xTsGWSN7QVy6at9fV3eifQ00r+jnY5zw3xWgEZyeXLKqrNonUvOw5c9MnCe/8OteLZPaLjPRVAO9E7AceT29RHlC69NUz0dRHPSSOimjOWPB5H8Fc+qdLUuo4Wl7jDVR/ImaM8OwjrCgl00QyywCqu113YN4NHQU5c4n04CmaTE7hbk/p+aMn/l4bHU1mqNTWa33+3w79S+AdNC3m4d3kK62itHV7rhDcLnA6nggdvtjk4PeRyyOodfFSrQl5oa+gNvoopIxRta1olcC5zfrHHDmt7eLhBardNW1H5uJuSM/KPIAedWcazPJ6U9BE3i9o/JSmprrNeLxUVMr3FjXlkTM8GtBwPxWvpqeWrqI6enYXyyuDWNHWSpHb9NU+oaub4ouLWuyZHQTwkOjBPaOB5qe6V0dS2A9O9/hFYRgyluA0dgCrik2nbzv7DNfNPyR2cdPNa9C2KGKpkzK7LiGjL5X9fmUXuG0u4SvIoKWCGPqMoLne5aHWVbLXajrnTOJbHIYmN+q0LTwxSTSshhY6SV5wxjRkuPZhJvO9Q4z9Zki3x4+0Qmdn1zqGpro6eKkpaqSR2AxkZYe/jnh5VaVM6V0LHTsayQjxmh2QD5etVFR3eHSEckFHDFVXV/ComefEh/UaBzx196+DtA1EX73hEAA/REAx+K6reI8tGDrK4a6yWmZXPlFWNq2l1DHNbd6SN7D/ACtOC0jytPPzFWLQV1PcaWOqo5WywyDLXNVkWifD0sPUY80fhKLbUpxHp+OLODLUNA8wJ9yqhT3avWB9ZQ0bSD0bHSuHeeA9hUCVGSfyex08aoK8tIyGXTFse7n4MwegYVGq79GDGlbXn/07V1h8yr6rxDdoiK9iEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERB8lUbqyLodTXNh/wDUOd6ePvV5niqf2k03Qamkfg4mja/y9XuVWXw09LOrosstJa4Fpw4HIPYVhFn2362vTTtxF2sdJVtI3nx4cOxw4EekKI6n0PcrnUPrW3TwiY53Y5G7oA7G45LrbL7wIqmW0ynDZSZIcn9LHEejirLBB5LVGrVeL1XT1vulnny4W+ttk3Q3CmkgcD+k3gfIeRXDTQS1U7IaaN80rzhjIxkkr0HU0sFUzo6mFkrOx7chaK+mh0zZqquoqSCGYNwzdYBlx4BVziiO7x7/ANMik8uXZH3alh0rZ6a0VDRXV8TMSMz4keeTSe5da3bSSJWR1VsjZCXAZhfxb5iFX8j3yyOkkcXyPJc5x5kk8Su5ZrbNdrlBRQMLi54LyB8hueJPYojJMzqGevWZZyRWnhbup9UwaffSskiMrpiS5rTgtaOv0rgrq+16usNVS0NSx8xj3mxO4Pa4cRwK4dX6NF6l8NpZ3Mqw3d3ZOLHAdXaFWFbSVdrrDBUsfBUR8uOPOCOpdXtaJ7vq8OOtqxqe7v6Uuhs18gqnHdjOY5gepp558hA9C3e0XUMdyqI7fQyCSmiO+97DkPf5e4KGE5JPHJTqVXKfDXOOJty9rT2fUUFq08blVvZEak77nyEANYOXH1ru0utrVV3mK3UznObLlrZyMMc7qA8vHiqodV1dVFFSPlmljj8WKLOQOwAKaaa0BNK6Kru73QtBDmwxnxu3ierzK2t5ntDNkxVjdrz3Nav0lHcZW1NPO6uB/LGlO7xx1k8CU0rdtK0xdHSxPo6uVu4yeqO9xPLxuQ9WVpdotsmotRTVLmuMFVhzHnlkAAjPmUW5jkuZvMW8Pk83UWx553WGxu1puFsqXR18MhJORK1pLJO8Hks2qxXS6zCOiopSCeMj2kMb5Spns11C+aQ2avcJBu71O5/Phzb39yshrQ3g0cF1WkWna7B0OLNHyRPZDdO6BoLeGzXDdrKngQHN8RnkHX51MGRshaBGxrGjqaMBcijevLyLTY5OjdioqMxRdozzPmCs7Vh7GHBWmq0hWGqrl8a36rqWnMe9uRkfVbwC1KIsk9529qteMRATgZ7Fe2moug0/bouttNHn+yFRkERqJ4oAMmV4YPOcL0HBGIomRjkxoaPMrsMe2Tq58Q5ERFexiIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgwVXu1miJgoa5o+S4xOI6sjI9hVhrT6rtwutiqqXHjlm8w9jhxC5vG4d47cbxKjUTBHBwwRzCLI9ZyU08lLURVEDiyWJ4exw6iFd+mrzDe7XFVxEB/yZGdbXdYVGLdaVv8tguAmGXU8nizMzzHaO8LultSz58fONwu9RTX1prb1RUlFRNb40+9I5xw1gAPEqR0VXDW0sdRTSNkikblrgVz4WntLy8mPnWaygts2bW6ENNfUzVL+ZA8Rvq4+tS22WigtURjt9NHA0890cT5T1rvALKRER4cY+nx4/rDACjutbFHd7RM4MHhMDS+F2OPDmPIVI1w1ZxTSk8gw+xLRuGiszE7h57BzyRYHIBZWOXrR3hYWy20wytqLnKwOkY7o4iR8nrJHqVjBuOSh+y0g6dcOyd2fUpktVI/GHmZpmbzt1a2hp66B0FXCyWJ3NrxkKHXPZpbZ3F1BUzUpPJvy2+tTtYXUxE+WXLgx5fvCp4tGXmxXmhq4dyrhjnZvPi4OaCcEkHuVrt5cUwmccUisR4c4cFcO4q+JZGxRukkIaxoy5xPADtVKasvhv11fOwnwePLIGn6vb5/wUh2g6p8Jc6029+YRwqJAfln6o7u1QRUZL+nq9Ni1+UiIiqa0g0JReG6npWkZbDmZ3m5evCugBQHZTbTHSVNyePzzujjz2Dn6/YrAWnHGoeb1FuVxERWKBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQFghZQoKY15aHWq/zPY0eD1J6WLHV9Yenj51HFdOs7H8d2eSOMfwqH8pCe0jmPOOCpdzXNcWuBa4HBB6isuSupejgycq6/TC+4o3zSsiia58j3BrGt5k9y+MZ4AZVlaI058WtZWVjQbhM0ujaf5Bn1j3qKxuXeXJ8cN5pCynT1nLKqfekeeklyfFZ5PeV3ZtSWiH5VdEfsnPsWjuVTNf68Wi3OIpIz/CZvrf9+tSClsdtpmNbHRQ5AxvOYC4+UqyL2t9XnW87s6LtY2YHAmkd9mJxWBrO0db5x5YXLeMp4mjAhjA7mhfXQx/zbP7IXWsn7R+LTRass0pDRV7hP12ELlrbpTVNrq/Ap2TyGFwa1jgSTjsXdmt1JN+dpYH+VgWtqdKWibi2m6I9RiJaon5P4lMcVLTQTUzgyphkhf8AVkaQfWuPzq1Lrp+rt9FJNBW+EU0bcugqmb4x51qNPWU3aaWWjbT0LGEZMceXcewnks8zPLjMd22ueOO2w2Z1IpLPUsqyIWibeaZfF3gQM4z5FI59UWiH5Vaw/ZBd7F1qbR9uYQ6pM1U/rMshx6FtILRb6f8AM0UDe8MGfSr4jJpjtasztrDrKz54SzO8kJQays+eMszfLC5b1sETeUTB/RCGGM8DEz+yFOsn7c7q1MWqrNL8mtaD+sCPcvi+Ca82SojsdcwSuGN5hzvdrc9We1bKa2UM/Cajgf5YwVF7lSy6ZuAuVvZmhkOJ4RwDfIota9fPhMa9Ksmhlp5nwzsLJGOIc1w4gr4VmarsNPfqWK420t6dzfEfy3/1Hdh7D5lWsjHxyOjka5r2nDmuGCD3qqY14ejiyReNe3yueipZK2ripYBmWV4Y0eXrXArD2Y2HxnXmob1FlOD63e4edTWvKU5bxSu06tFDHbrdT0cPyIWBvl713VgLK1vKmdyIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiIMKsto+mzBM+8UjPyL/4y0D5J5b3kPWrNK6F3q6aioZJawNfGRuiMjJkJ4buOvK5vETHd3jyTS24Vxo6wthbDda+HpHvdihpjzkd9c9w/xUiutXUPk+J7c7pa6o/jUzT8nuB6gB/3xXHW109EMkA3aqaGRRN4imjPIDvW901ZBa6cyTHpKyXjK8nPmCzRu08Yd3tMzyl2rJaobTRNgiALjxkf9Y9q2SwmVprEVjUKWUWEXQyhRYQa3UnCxV37Fy0Gzn+L1n22+xb7U/8AoCu/ZFaHZz+Yrftt9iy3/wA9f+LI+kpisrCLUrZRYTKDK4p4WTxOila1zHAhzXDIIXJlDyUTG+wg72P0vXvimDpbRV8xz3D+K6GqtPC4ESUpa6u3N+GXPCrZ2E/XA9IU9r6OCvpn09QzeY8ejvHeoZEHWyd1luj3Cne7epKlvOM9RB6uKzWjhOvS6l58whmmLBPe7oKbdeyGM5qHci0dnlV101PFTQRwQMayKNoa1rRgABaixVMYnqKSohihrwd6UtaAJ+rfHat4FdjiNdkZsk3nuyiIrFQiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiLhnmjp43yyvDI2jLnE8AomdD4rauGippJ6l+5GwZJUMqK+WoeLtUxPeckUFLjPd0hAXBc6m46lrQ2300j6KJ2WBwwx3e4+5d+WkrIowbzfoqRgAAihwzA7BjBWS95vOo8LYiIhqLe67QVcld8XulqpOIknGN3PZlduW66jdneqaaEdhkjGPSVncsLjhkNyuj+3xyCfUu1FDJj+B6QjA+tOWg+viqorP7dTaJav40vmeN4ph3GeP8F9Mvd9Z/rKlf5ZYyt02C/n83aLXD9rB9iGi1G4cae0Du6PKnhf1s3DXRanvcZ/KMp5h3FvuK7kOtXtOKu3SN743fiviWz3148ehsr+4wrozWC7cT8T0ue2CdzPVvJvLXwRFJSej1VaKo7vhPRO+rK3d9fJbiKWOVu9E9r29rTlVXUWa6x5MluqQB2Df9YyutFPW0D8xPqKd3VjLfUpr1V4+1ScUT4lZmp/m/XfsStFs7/MVv22+xaR+qa6e3T0lZuTCVhYJMbrh5ccFw2W+zWamnZTxMe6Vw8Z/IeZc26ik5IsmMVuMwtEuDRknA7Vra2/WyhB6erj3h+i3xj6Aq4rLtcrg7+EVUr8ngxnBvoC+YLZcZuMFFUOPb0ZXduqtP0hHxR7lMKjW0GcUdHUTd7sN/FdGXVl3k/M0kMQ/XPH14XSprDdy0F1pDz/APeqCPUHLvw2S9M4sttnZ5Y8n0klccs1vKdUh033+/ScDW0kX9OMLj+Nb4ed5pR/Xx/gt2236iYPEgtA/ql9Cn1E0ePQWmTyDCnhf9yjlH6aeK6ah/k7jTS/1sRS5VF4uVKYK63RzY+RJERvNPmJWykirx/GtK0ko7YnMK6kjLM05rLHcKE9bo94Aeg49SiaTrWzcfp16J9XVxR0tR0kNxpuNJUSNLd/9R3BS2w3lt0hc17eiqouE0R5tP4LQU0EEzv8zakkZJzEU5z6j+C6VbTagoLg24mFj5G8HTQNGJB+sB+C6pa2PSJiLLDCytZZbrBdKRssZw8cJGHmx3YtmFuraLRuFU9hERSgREQEREBERAREQEREBERAREQEREBERAREQEWCexM9yDKLAPFZQEREBFjKygLW3SCOp3WSxPnA4iBvBrj1F3ctimOxRMbGodb62pAbNVCmg/maUYPkLvwwuSmsFtp3b7aVj5OuSU77j5ytmEyueFU7fLI2sADWho7BwX1hZWMrrSDCYTKZUhhMLKIMYXHJBHKMSsa8djhlcqKJiJGnq9M2mrz0lI1jj+lGS0rgpdI2mnOXQumI/nXk+pb9YyuPipvenXKf268FFT0/CCCKMfqsAXYx/wB5WUXcREeHLGEwmVlSMYTCyijQxhY3cjB4r6RTodGqtNDVjFRSQv7y0ZXUbZpKQ5ttbLCP5qU9JH6DxHpW5WFzwr+k7lqIKXo6oTTUzaeo5Olg4sk8o/FbcJhFMREeEMoiKQREQEREBERARYysoCIiAiIgIiICIiAiIgLq3KuprbQzVlbMyCnhaXSSPOA0LtFUb8InUMjX0On4X7sb2+E1DQflccNB84J8yDty691Vri7yW3QlPHSUMZ/KV8zfGx2nPBvcOJXbk2ca1lZ0j9dTdPjON1wbn0qW7KrHDY9E26JjAJp4+nnf1ue7j6hgDuCl6Dz9erjtN2fuE1ZW+HUJdgTPb0sfkdyLVZGjNS3nWmiJrhTx01vuLnOhhk4vj3m48bB6ufDj5VItVUbLhpu60j2b4lpJWgYzk7pwo/sao30Wz62xTQvhlJkc9kjC0gl56igies73tK0fbm19TX2yppd8Mc+On4tJ5ZBWi0jtD2g6su3xdbZ7eJNwyOfJTgNY0dasTbYAdndwyP0mfvKtfg4AO1Rcy7mKLh/bCC4tKUuqaeSodqe40dW1wb0LaaHc3Dxznt6lIzyWUQRfVFJq6aqY/TNzoaaAM8eOph3yXZ5g9QVQak2m6/03eJ7XcZaDp4sHLacFrgeRC9DFeZdvn0gy99LF70E/0jcdpeqbRDc4rjaqSmm3ui6Smy5wBIzjsyCrBulNfpbBHDbK2mhuwazenkjywnhveL38VqdkX0c2P9g799ymKCk9b6l2kaMhiqK2tttRTSv3GyRU/J3YQeS6Gk9cbS9WvnbZnW9wgx0jpIWtDc8lKPhDtB0VATzFW3HoK0Xwa/k3vyxe9Bvpafa6Id9tdZnP+oGAH2KI3Hahr/StybS6hoKNx57ksJaHt7Wuace3yK/+pRLahYIL7o64Ryxh09PC6eB+OLHtGeHoQfOgdfW3WdK807TT1sQHTUr3Alve0/pDvUvHJeUdkVdLRbQbQYXECaQwyAfpNc08PTgr1cEEW1RSaxmrRJpq50FPTiMAxVMO8S7rOezkqg1DtP19p671FruE1AKiB2CW04IIIyCCvRK8w7eQBtCqMDGaeInv4FBY2lq3abqW0QXNlytVJBON6IPpsucO3AUwv1Hq6SjohZLnQwVDI8VTp4d5sj8Di3sGcrOzP5g2D7lH7FJ0HnvVG0faBpW8SWu5z0BmY0ODmU4Ie08iFu9PX3avqO1QXO3G1+CT72497GgnDi08PKCov8IZoGtoCBxdRsz6SrY2JfRjZf6/+/kQaB8e2LB/LWnPUABx9S1dfqvazYGma42anqqdnFz46cvGPKw5HlwrsWCEFS6X232uvkFPqCkNtlJx0rHb8Xn4Zb58+VWpTVMVXCyamlZLE8Za9jgQ4dxCrLa1s2pLvQVF5tFO2G5wML5GRDAqGjmMfW7Cq62Ra+m07dYbZXzF1oq5A0h7jineeAcOwZxkedBbl6p9o8E1VUWm5WqaAOc6GCSnO9u9Qz2qqqbbLrWpqYqaLwDppHhjWmnx4xOMc+1ej29o5ZXje0/O2i/2gz+8CC9ek2xyDO7Zo+7A/wAVwTybZYRkMtsv2Az3q3AsoPPF22h7TbJPHDdaVtM+QhrOkoxuvJ6g4cCVcWpKjVNPQUb9N09vq6k/xkVZLWkbo4twRxytLtatNbdqWwR2+klqTDd4pZejbncjAOXHuU8A4Y7EFCXLbVqy0189BcLLbIaqB27JGWyAg/21JdN6w2j6mtkdxtllsYppHODXyukG9gkHA3u0LRfCJ06GVFFqCnjI6T+D1BA6xxaT6x6Fufg73sVWnauzyO/KUUvSMH6jzn97KC2Kd0joozNgSbo3wOQPWvuQuDCW88cF9IgqvUOq9pGn7fPcKyyWR9JDxe+J7yWtzjJG95FrdKbQ9oGrRO6z2WzmOFwD5ZRI1rSeOM7/ABOPct7t3vHxfop9FG78tcJWwtaOZaDk+xSDZtYG6d0fQUZZiZzOln7S93EoO7qen1BU0cI05XUtJUh+ZHVEW+1zccgOriqk1vrfaJoyrp6e41VtlbUMLopYqcEOwePn4hXsqO+Exz05/vX/ACkHNofVG0jWkU81BV2ynp4XbjpZafm7GcAK19OxXeC2tZf6qCqrQ529LBHuNIzwGFX/AMHcD/I6pOBxq3Z7+AVqoCIiAiIgIiICIiAiIgLzh8ISnkbranncPyctCwNPeHOz7QvR6g+1HQzdZ2mNsEjIrhTEuge8eK7PNp7Ae3tQfOyXVdHqDS1FTCZgr6OIQzwk+N4vAOA7CMKc5HaF4+u+mdRaZq81tvq6Z8TssniB3fKHtWwtm0zWFtYxsV6lmY0YDajEnrPH1oPWPDzpjjlefLLt1vFM5rbxb6arjyN4xExPx19oVy6P1Za9W23wy1SO8U7ssMgw+J2ORHvQaLbZ9Hdx8rP3lW3wb/nLdfuI/farJ22fR3cfKz95Ubswn1VBdKs6OgimqjAOmbIAQGb3eR1oPV2UVOxV+2V/DwCgb3uaz/qXP4Vtjx/FLZ6G/igtrI7V5l2+fSFJ91i96nElw2ytdu/F9C7va1n/AFKqNokuoJtSOfquFkVx6FgLWAAbvHHInvQeitkf0c2P9g799ymCh+yP6ObH+wd++5TBBVvwhvmTD97Z7CtD8Gv5N78sXvW++EN8yYfvbPYVGPg+S1EFu1HLRwCoqWMY6OEv3RI4A4GerKC+VFNpd+prDpC4zTPb0k8L4YWE8XvcMYHpVZV+3e5xdLAzTtPT1DHFjulqHO3XDmCN0Ls0Oz697QKilv2rb5CaSRgdDBR+PiM8cNPJvfzKCM7CNOzXPVrbq5pFJbRvF3UZCMNHtK9KDkuhZrPQ2S3xUNsp2U9NEPFY0c+89p71sEBeYtvf0gz/AHaL2FenV5i29/SDP92i9hQXvs0+YFg+5R+xSZRnZp8wLB9yj9ikyDzf8If560/3NvtKtfYl9GVl/r/7+RVR8If560/3NvtKtfYl9GVl/r/7+RBOUREHy4AggjII4heQdf2ttn1neKGLIjjqXOZwxgO8Ye1ewCvLe28NbtFr905yyMn+yEHoHZ9cn3bRtorZTmR9O0POescPcvK9q+dtF/tBn94F6W2PRmPZ5aA79Jhd5i4rzFBM+mvzKiOIyvhqg9sY/SIfnCD2iEVOx7XNTvbvN0FVuHaHSf8A81wXDa/qaGndv6KmpiW8JJDIQ3v+QEFo6av9PqGGrmpoZYm0tVJTO6THjOYcEjB5LcquNhE76nRck8nF8tdM9xHaTlWOgju0Cxt1HpK5W3GZJIi+E9j2+M31jHnXnjZDenWHXtEJiWRVJNLM13DG9y9DgF6oIyvKu1ezP03r2tFO3o4pntq6cgcPG4n0Oyg9VZCHlwWj0Remah0tbboznPCOkGc4e3xXD0grvX25RWiz1txnOI6WF8ru/AygqPVYOtds9tszTvUNoAfOOYyDvuz5fFb6VdQCqTYNbpamnu+qK0fwm41LmsJ+qDl2P6Rx5lbiAeSo34THPTf+9f8AKV5HkqN+Exz03/vX/KQb74PHzMqPvjvYFaiqv4PHzMqPvjvYFaiAiIgIiICIiAiIgIiICIovetTvtmsrDYehY6O5iXelLjlha0kYHXk4CCTFjHNLXNBaeYI4LU3LTFhubHNrrRRTbwwS6EZ9K27VlBSG0jZDQUtsqbvpoPhfTsMslITvNe0cTu9YIHsUT2EXSWk17DSseRFWxPje0cjgbwJ8mD6V6Pu8kUNqrJZwOiZA9z89gacrztsCtUlbrUVu7mGhgc9zuxzvFA9qC2dtf0d3Hys/eVbfBv8AnNc/uI/farJ22fR3cfKz94Ktvg3/ADmun3IfvtQehMLKIgwvMu3z6QZPusXvXppeZdvn0gyfdIveguvZH9HNj/YO/fcpgofsj+jqx/sHfvuUwQVb8Ib5kw/e2ewrQfBsGWXvPbH71IPhDfMmH72z2FaD4Nfyb35YvegbdNCAb+qLXHjl4dG0eYSD3rV7DNcfFlb/AJOXKXdpKp+aV7jwjkPNvHqPt8qv+eGOoifDPG18T2lr2OGQ4HmCF5Z2n6Nm0bqEimD/AIuqT0lLIP0e1pPaPZhB6qaSVlV7si1uNVWXwatf/nWjaGy5P51vU8e/vVhIC8xbe/pBn+7Rewr06vMW3v6Qp/u0XsKC99mnzAsH3KP2KTKM7NPmDYPuUfsUmQeb/hD/AD1p/ubfaVa+xL6MrL/X/wB/Iqo+EP8APWn+5t9pVr7Evoysv9f/AH8iCcoixlAJXkzajWi6a/vEsJ32ifoWbo57uG+3K9FbRNV0+lNO1FW9wNXIwspYs8XSEYB8gzkqi9kOlZ9T6pbcK1rn0VFKJp5HHhJJnLW9+TxP+KD0NpC3fFOmbZQEAOgp2NcB244ryZavnbRf7QZ/eBeyR1LxtavnbRf7QZ/eBB7KCw9jXtLXDLSMEHrWQsoITspt89rs9xpKimkgDLnUGMPbjeZvcCO7Cmy6N6uMdptVXcZml0dLC6VzW8yAM4C49OXZl9slHdIoXwx1UQkax5BIB5Zwg2SqP4Q1iFVYaW9xtHSUUojkd2sfwH/Fj0q3FrdQ2yK9WSuttQMx1ULoz3ZHA+lBVHwc730lDcbJI7LoZOniGf0XcD6wttt6u8kdiorBRuzV3aoazcB4lgI9ri0KodBXGbSO0KkNTlgjqTSVI5eK47pPmOD5lZlMwaz24STk79DYYwG9YLhy/wCIk/0UFn6VtEdh0/b7XEOFNC1hOMZd1nznK2ywFlAPJUb8Jjnpv/ev+UryPJUb8Jjnpv8A3r/lIN98Hj5mVH3x3sCtRVX8Hj5mVH3x3sCtRAREQEREBERAREQEREGDyVHbb73JaNdadrqXddPQxmYNdyPjcj5QCryWrvmn7TfoOhu9vp6to+SZWAub5DzCCO6Q2mad1JAwCrbRVhHj01S4NOe48iFKKi722mhMs9wpY4wMlzpmge1V/XbENK1Dy6ndWU2f0WS7wHpWKLYjpeB7XVMlbUtaeDHy7o9SDU6+1rNrAu0loaN9Y+p8Wrq2jEbWdYz2dp7OAU40FpSj0TYBAZGGd56WrqXHAc7HfyaOQ/xW6sthtdipfBrRQwUkR4uETMFx7SeZPlXYuduprpb56CuiEtNO3ckYTjeHYgrfbdqO0nRlRQQ11PNVVEjA2KOQOOAcknCrvYReqKz6sqBcaiOnjqKUxtfI7Dd7IOMq527MdGNI/wAw0xx2l34r6fs00a/nYKQeTI96CS0lfSVgPglVDPgDPRyB2PQuyeC0mntKWTTck77LQR0pnAEm4Sd4DOOZ7yt2g6dXcqKj/jdZBAcZAlkDeHnXmHbJdqK866qai3TsnhZEyLpGHLS4c8FejL7o6w6hqo6m82+OqljZuNL3HgM57V0GbNNGsBHxBSH7QJ96DT7INRWl2hLVSPr6aKpp2OjlikkDXNO+4jge0EFT6Sqp4oBPLPEyE4PSOeA3jy4qKu2YaMdn/MVOM9hcPet5cNPWu5WZtnraVstA0MAhJIGG/J5eQIKt2/6gtlVp+lt1JWwT1DqgPLInhxa0A8ThaL4Pt9t9rrrpS3CqipjUMY6J0rt0OIJyM+dWqzZjo1uP8w0xx27x96zJsy0Y85NhpR9neHvQSalrKerYXU08UzRwJjeHAehafW2l6TVdgnttUGteRvQTEcYnjkfx7l2tP6btOnIJoLNSNpopn772tJOTjGePkW1PEIPIFvqrvoTVnSBphrqGUsljJ8V462ntaR7l6g0pq20amoIam21UZe8ZdTucOkjPWCF83vROnL7X+G3a2Q1FRuBm+7IJA5cl82fQum7LcI6+12uKmqYwQ17CeR59aDcVlzoaL+OVlPAcZxJIGnHnXl/bBdqW9a6rKigmZNTsYyJsrOLXkDjg9fEr0ZfNGafv9W2ru9tiqZ2sDA95PADq5966LNmmjWDAsFIftAn3oOhss1LaJtE2mnNwpo6impxFJFJIGuaW8ORU4dPG2EzGRgiDd7pC4buO3Kib9mGjD/qKnHkLvxUhns9DUWh1pmgDqF0QhMWTjcAxhB5s203yivus3y22Zs8FPC2LpGHg5wyTjyZVkbJ9c6ZtOhLXbbld4Kesh6XpI5MjdzK9w44xyIUrbsx0YD/oGmPlLvxQ7MNGH/UVOPIXfig5JNpGjo2Fx1BRkDqa4k+gBRTUW2+xUkborHTz3GpOQ0lu5GD5+J8wUl/8LtGA/wCg4P7TvxW2tekNO2h4kttloYJRykbCC70nigo+g0jq/aZeG3bUBfR0fLflYW7rPqxsPtKvjTtjt+nbXFbrXAIaeMedx63E9ZK2QbjHHgs4Qa653212pj3XCvpoAwbzg+QB3o5ryBbKiNl/o6uQ7kTatkryf0W74J9S9YXTRGm7vcJK+52mCqqZAA58mTy5da6w2c6P/wDp6g//AB/4oPmHaRo6UZbqCjHH9Nxb7VmXaNo+IEu1BRHH1X73sXy/Zro1/PT9IPsgj3rj/wDC7Rn/AMig/tO/FBCdqW1Cw12l6u02OpdV1NU0RuexhDGNzxOTjyK0NI07aXS1np2DAjoYW/8AAFpmbMdGMORYaY/aLj71LIIY6eGOGFoZHG0NY0cgByCDkQoiDzNt0sfxRrV1dE3dguLBM0jhh4wHesA+dWbsFsht+kXXKYHwi5ymXLuJ6McG+8+dSTXGirdrOnpobjJLH4O8ua6IgHiMELe2qhittvp6Kn/NU8bY2Z7AEHbREQdepq6elZv1M8UTe2R4aD6VQnwhb3brrW2amt9VFUOpWTOlMTt4N3ywAZ/oFXbf9O2rUcEUF5o2VUUT99jXEjBxjqWmZsy0Yw5FgpT9rePvQQTYBqG10lhq7dWVkFNUCp32tleG7zSOYz3q5aeohqIxJTyslYeTmODh6Qoq/Zlox3H4hph5Mj3rfWSzUFioG0Fqp209K1xcI2k4BPNBsUREBERAREQEREBERAUP1ZtGsWlLmy3XXwkTvjEg6OLeBaSR7lMFQ+1qthtu1uxVtTA+eGCGJ74mN3i8B7uAHWgsbSu0mw6qunxbajUmfo3SHpIt0YHf51MgoPorWdo1Jc5aW3Wepo5YojJ0k0AYCMgYB86m45IMoiINFq3VNv0nb2V106XoXydGOiZvHKi8O2XST5WMllrIA84D5KYhvlPcuh8Ij5mU/wB7b7Cm063U1Rsgim6CLpoKemkZJujLeDc4PeMoLQgmZPGyWJwfG8BzXNOQ4HkQuRRHZRK6bZ9ZHSElwpw3JPYSApcgIiII1Q60tVdqyq01B0/h9M1xkzHhvDGcHzrNVrS1UuroNMSdP8YzgOZiPxMEE8/ICq70p/5gr/8AsZPZGvm/f+Ymz/sWf3b0F0g5WVgLKAuCrqoaKllqaqRsUMTC+R7uTWjiSudQ3a7KYtnl5LSQXRBnmJCDSHbTp0PL20lzdSB+4aoU/ie31KxLfW09xooayilbLTzsD45G8nNKrvZ7p6ivuyCltdQCyOrY8vexo3gd88Rnr4Kb6YskOnrLT2qmmllhpwQx0pG9jOUG2REQFH9X6utekKWCpu7pRHPJ0bBEzeOcZ5LflVBtPZHqLaXprTMjekgDTLO3HU7PH0NKCyNMahodT2qO52xzzTvc5o327rsg4OQtwqj2C1Zpv8oLBLkOoasua09QJLT62q3EBERBC9UbS7Bpe7OtlzNT4Q1jXno4t4YPLiulbNr2l7ncqSgpjWdPVTNhj3oCBvOIAz5ytxtIpad2iL/M6CIyiglw8sG8PFPWo5sEpoH6CglfBE6QVUuHlgJHEdaCzAiIgLUao1DQ6YtL7nczJ4Mx7WO6Nu8cuOBwW3Vebd/o5rP28P74QTWy3OC82qkuVJvCCqiEsYeMHdPau8o3s2+YVg+4xfuqSICIiCGas2j2bTVxZbJ2VNXXuAJp6SPfc0HiM9/Xhc2jtoFm1XPNS0XTwVkIy6nqWbrsZ5jtUC0CG122nUtVMwPfF0m5vcd3iBw8wASrEdv+ERTCBvRiphG+G8N4uYc+wILpCysDksoC1uobzS6ftM9zr9/weAAv6NuSBnHJbJQvbD9Hd3/Zj94INrZtW2y9aelvlA6R9JE15eCzDxu8xhcmlNS0OqbX8Y2sS9B0hYOlbukkKnNnMs9httfaKp5NNerM6vpHdQeGkOb6PYpn8H/5gt+9Se0ILLREQEREBERAREQEREBUPtXuNPaNrthuNbveD00UUkm63JwHu6lfC6lTbKGrk6Sqo6eZ+Mb0kYccedBEdK7SNOalu7LZaWz+EPY54L4d0YAyeKnA5LpwWq300olpqKnikHJ7IwD6V3UBERBVfwiPmZTD/wB432FRjXO0Cz3vZ9T6fszqiprXxwMe1sLgG7mM+XlhXpVUdNWMDKuCOZgOQ2RocAfOuKC12+nO9BRU0Z7WxAINVoG2TWfR1poKpu7PDTt6Rv1XHiR61IVgDCygIiIKJqLpBo3blc7jfOkhoqqMhkwYSCHNYQe/i0hKC4Q6v26UV1sTZaigpox0k24Q1obG4Z48hkgK6q610NxAbX0kFQByErA7HpWaK20VvZuUNLDTt7ImBvsQdoLKIgKL7TLdPc9C3elpY3STGAuYxoyXbvHA9ClCwRkIKCsW0ehs+yr4qpauWnv0LXRQsbGchxfkHOMclbGzuS6zaQt89+lkkr5WGSQyAB2CcjIHdhbN2n7O6q8JNsozPnPSGFufYtkAByQZREQYKoCltU+vtrF/mprpPQsossjqID4wDcRgDuOCfOr/ACMjC69NQUlK98lNTQxPf8osYAT18UFG6MpJNGba5bPUVUlQythczppOcpc0PBPflpCvocl1pLdRy1IqZKWF04xiUsBdw5cV2QgyiIgje0f5h6g+4S/ulRvYD9HkP3qX2hWLLEyaN0crGvjeMOa4ZBC+KWlgpIuipYo4o853WNAGfIEHMiIgKvNu/wBHNZ+3h/fCsNcNVSwVcRiqYmSxk53XtDhnyFBoNmx/+ArB9xi/dUlXHBBHTxtjhY1kbRhrWjAA7lyICIiCiqe4waF2y3ee+B1PQV4c6Ko3SW4dgg8OrOQVy6eqo9Z7bHXu2NfJbqOLHTFpAOG4HPtJ9SuSutdDcGBlfSQVLRyErA7HpX1RW+kt8XRUNNDTx/ViYGj1IOyFlAiAoXth+jy7/sx7QpouKop4qmIxVEbJIzzY8ZB8yCjdRWmabY7pu+UBcyrtlON57OZhflrx5uB9KluwD5gtH/upPaFYQo6cUvgohj6Dd3ei3Ru47MLNLR09HH0dLDHCwnO7G0NGfMg50REBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQf/2Q==";
+      // =========================================================================
+      // STAGE LED: SHRIDEVI LOGO WATERMARK, ANIMATED STATUS PILL, BOOKED-DATES MODAL
+      // =========================================================================
+      let ledLogo = null, ledLogoReady = false, ledLast = 0, bkMode = "up";
+      let ledArgs = ["AVAILABLE FOR BOOKING", "TAP ANY DATE SEAT TO SELECT", "FREE"];
+      const stageBtnPos = new THREE.Vector3(0, 3.25, -19.3);
+
+      // Remove the white background, lift dark pixels to warm cream so the logo glows on navy
+      function prepLogo(img) {
+        const c = document.createElement("canvas");
+        c.width = img.naturalWidth || 440; c.height = img.naturalHeight || 440;
+        const g = c.getContext("2d");
+        g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+        for (let i = 0; i < px.length; i += 4) {
+          // distance from pure white -> alpha; colours are left untouched (green / brown / gold stay authentic)
+          const mn = Math.min(px[i], px[i + 1], px[i + 2]);
+          px[i + 3] = Math.round(Math.max(0, Math.min(1, (250 - mn) / 70)) * px[i + 3]);
+        }
+        g.putImageData(d, 0, 0);
+        ledLogo = c; ledLogoReady = true;
+      }
+      function fallbackLogo() {
+        const c = document.createElement("canvas");
+        c.width = c.height = 440;
+        const g = c.getContext("2d");
+        g.strokeStyle = "#C08457"; g.lineWidth = 12; g.beginPath(); g.arc(220, 150, 100, 0.9, Math.PI * 2 - 0.9, true); g.stroke();
+        g.fillStyle = "#34A853"; [[220, 110, 46], [180, 145, 34], [260, 145, 34]].forEach((o) => { g.beginPath(); g.arc(o[0], o[1], o[2], 0, 7); g.fill(); });
+        g.fillStyle = "#92400E"; g.textAlign = "center"; g.font = "900 70px Inter, serif"; g.fillText("SHRIDEVI", 220, 340);
+        g.font = "700 28px Inter, sans-serif"; g.fillText("E D U C A T I O N", 220, 390);
+        ledLogo = c; ledLogoReady = true;
+      }
+      function initLogo() {
+        // Logo is embedded (data URI) so the WebGL texture is never tainted, even from file://
+        const img = new Image();
+        img.onload = () => { try { prepLogo(img); } catch (e) { console.warn(e); fallbackLogo(); } };
+        img.onerror = fallbackLogo;
+        img.src = LOGO_SRC;
+      }
+
+      function updateStageLEDScreen(headline, subline, mode) {
+        ledArgs = [headline, subline, mode];
+        drawLED();
+      }
+
+      function drawLED() {
+        if (!ledCtx || !ledTex) return;
+        const [headline, subline, mode] = ledArgs;
+        const w = 1024, h = 320, g = ledCtx, t = performance.now() / 1000;
+        g.setTransform(2, 0, 0, 2, 0, 0); g.globalAlpha = 1; // shadow blur/offset are NOT scaled by the transform, so they are doubled below
+
+        const grad = g.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, "#FFFFFF"); grad.addColorStop(0.5, "#F5F3FF"); grad.addColorStop(1, "#FEFCE8");
+        g.fillStyle = grad; g.fillRect(0, 0, w, h);
+
+        // warm-gold vignette
+        const hg = g.createRadialGradient(512, 175, 10, 512, 175, 210);
+        hg.addColorStop(0, "rgba(245,158,11,0.12)"); hg.addColorStop(0.55, "rgba(245,158,11,0.05)"); hg.addColorStop(1, "rgba(245,158,11,0)");
+        g.fillStyle = hg; g.fillRect(0, 0, w, h);
+
+        // Shridevi logo + ambient glow. The 3D screen is stretched taller as it glides forward, so the logo block
+        // is drawn with the inverse vertical squash: it stays undistorted at every point of the flight.
+        {
+          const sr = stageScreenGroup ? Math.max(0.2, stageScreenGroup.scale.y / Math.max(0.01, stageScreenGroup.scale.x)) : 1;
+          const yk = 1 / (0.928 * sr);                          // 0.928 = canvas texel aspect on the 23.8 x 6.9 plane
+          const lgF = Math.min(2.1, Math.max(1, 0.4 + 0.45 * sr)); // logo grows a little as the panel gets taller
+          const pulse = 0.5 + 0.5 * Math.sin(t * 0.9);          // slow breathing (~7s)
+          g.save();
+          g.translate(512, 175 - 15 * (1 - ledFade)); g.scale(1, yk);
+          const R = 215 * lgF * (0.95 + 0.1 * pulse);
+          const g1 = g.createRadialGradient(0, 0, 0, 0, 0, R);
+          g1.addColorStop(0, `rgba(245,158,11,${0.30 + 0.14 * pulse})`); g1.addColorStop(0.45, `rgba(251,191,36,${0.14 + 0.06 * pulse})`); g1.addColorStop(1, "rgba(245,158,11,0)");
+          g.fillStyle = g1; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
+          const g2 = g.createRadialGradient(0, 0, 0, 0, 0, R * 0.55);
+          g2.addColorStop(0, `rgba(217,119,6,${0.16 + 0.10 * pulse})`); g2.addColorStop(1, "rgba(217,119,6,0)");
+          g.fillStyle = g2; g.beginPath(); g.arc(0, 0, R * 0.55, 0, 7); g.fill();
+          if (ledLogoReady) {
+            const lh = 270 * lgF, lw = lh * (ledLogo.width / ledLogo.height);
+            // pass 1: warm-gold glow of the logo silhouette (image drawn off-canvas, only its shadow lands here)
+            g.save(); g.globalAlpha = 0.9; g.shadowColor = "rgba(217,119,6,0.45)"; g.shadowBlur = (22 + 6 * pulse) * 2; g.shadowOffsetX = 12000; g.shadowOffsetY = 0;
+            g.drawImage(ledLogo, -lw / 2 - 6000, -lh / 2, lw, lh); g.restore();
+            // pass 2: the logo itself, authentic colours, richer than before and independent of the headline fade
+            g.save(); g.globalAlpha = 0.36; g.drawImage(ledLogo, -lw / 2, -lh / 2, lw, lh); g.restore();
+          }
+          g.restore();
+        }
+
+        // header bar + gold frame
+        const hd = g.createLinearGradient(0, 0, w, 0);
+        hd.addColorStop(0, "rgba(243,232,255,0.85)"); hd.addColorStop(1, "rgba(254,243,199,0.85)");
+        g.globalAlpha = ledFade; g.fillStyle = hd; g.fillRect(0, 0, w, 60);
+        g.fillStyle = "rgba(217,119,6,0.25)"; g.fillRect(0, 59, w, 1); g.globalAlpha = 1;
+        g.strokeStyle = "#D97706"; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+        if (ledFade < 0.01) { ledTex.needsUpdate = true; return; } // schedule tab owns the screen: navy + gold frame only
+        g.globalAlpha = ledFade;
+        g.textAlign = "center"; g.fillStyle = "#581C87"; g.font = "800 20px Inter, sans-serif";
+        g.fillText("SHRIDEVI INSTITUTE OF ENGINEERING & TECHNOLOGY • TUMAKURU", w / 2, 38);
+
+        // headline over the logo
+        let title = headline.toUpperCase(), fs = 46;
+        g.font = `900 ${fs}px Inter, sans-serif`;
+        while (g.measureText(title).width > 620 && fs > 24) { fs -= 2; g.font = `900 ${fs}px Inter, sans-serif`; }
+        while (g.measureText(title).width > 620 && title.length > 4) { title = title.slice(0, -2); }
+        if (title !== headline.toUpperCase()) title = title.trimEnd() + "…";
+        g.save(); g.shadowColor = "rgba(255,255,255,0.9)"; g.shadowBlur = 12; g.shadowOffsetY = 2; g.fillStyle = "#1E1B4B"; g.fillText(title, w / 2, 130); g.restore();
+
+        // glowing glass status pill with shimmer sweep
+        const pal = mode === "BOOKED" || mode === "SUNDAY" ? ["#BE123C", "#E11D48", "rgba(225,29,72,0.5)"] : ["#059669", "#10B981", "rgba(16,185,129,0.5)"];
+        const px = w / 2 - 300, py = 150, pw = 600, ph = 50, glow = 0.5 + 0.5 * Math.sin(t * 2.2);
+        g.save();
+        g.shadowColor = pal[2]; g.shadowBlur = (10 + 14 * glow) * 2; g.shadowOffsetY = 4;
+        const pg = g.createLinearGradient(px, 0, px + pw, 0); pg.addColorStop(0, pal[0]); pg.addColorStop(1, pal[1]);
+        g.fillStyle = pg; g.beginPath(); g.roundRect(px, py, pw, ph, 25); g.fill();
+        g.shadowBlur = 0; g.shadowOffsetY = 0; g.strokeStyle = "rgba(255,255,255,0.65)"; g.lineWidth = 2; g.stroke();
+        g.clip();
+        const sx = px + (((t * 0.35) % 1.6) - 0.3) * pw;
+        const sh = g.createLinearGradient(sx - 70, 0, sx + 70, 0);
+        sh.addColorStop(0, "rgba(255,255,255,0)"); sh.addColorStop(0.5, "rgba(255,255,255,0.35)"); sh.addColorStop(1, "rgba(255,255,255,0)");
+        g.fillStyle = sh; g.fillRect(px, py, pw, ph);
+        g.restore();
+        let f2 = 20; g.font = `800 ${f2}px Inter, sans-serif`;
+        while (g.measureText(subline).width > 560 && f2 > 12) { f2--; g.font = `800 ${f2}px Inter, sans-serif`; }
+        g.fillStyle = "#FFFFFF"; g.fillText(subline, w / 2, py + 32);
+
+        // SCHEDULE button (right side): royal-violet orb, double champagne-gold ring, glowing beacon pulse, radar rings, live dot
+        schedScale += ((schedHover ? 1.1 : 1) - schedScale) * 0.35;
+        const bx = 900, by = 170;
+        const breath = 1 + 0.05 * (0.5 + 0.5 * Math.sin(t * 2.6));      // gentle 1.0 -> 1.05 -> 1.0 scale breath
+        const br = 54 * schedScale * breath;
+        const beat = 0.5 + 0.5 * Math.sin(t * 4.5);                     // rhythmic glow pulse
+        // beeping radar rings
+        for (let k = 0; k < 3; k++) {
+          const ph = (t * 0.9 + k * 0.33) % 1;
+          g.strokeStyle = k % 2 ? `rgba(147,51,234,${(1 - ph) * 0.85})` : `rgba(245,158,11,${(1 - ph) * 0.9})`;
+          g.lineWidth = 4 * (1 - ph) + 1.5; g.beginPath(); g.arc(bx, by, br + 4 + ph * 34, 0, 7); g.stroke();
+        }
+        const bg = g.createRadialGradient(bx - 14, by - 16, 4, bx, by, br);
+        bg.addColorStop(0, "#9333EA"); bg.addColorStop(0.55, "#6B21A8"); bg.addColorStop(1, "#4C1D95");
+        // breathing outer halo (gold / violet) while filling the orb
+        g.save();
+        g.shadowColor = beat > 0.5 ? "rgba(251,191,36,0.95)" : "rgba(168,85,247,0.95)";
+        g.shadowBlur = (18 + 20 * beat + (schedHover ? 8 : 0)) * 2; g.shadowOffsetY = 0;
+        g.fillStyle = bg; g.beginPath(); g.arc(bx, by, br, 0, 7); g.fill();
+        g.restore();
+        // double champagne-gold border
+        g.strokeStyle = "#FBBF24"; g.lineWidth = 5; g.beginPath(); g.arc(bx, by, br, 0, 7); g.stroke();
+        g.strokeStyle = "#FEF3C7"; g.lineWidth = 2; g.beginPath(); g.arc(bx, by, br - 7, 0, 7); g.stroke();
+        // icon + label (pure white, subtle dark drop shadow), scaled with the breath
+        g.save(); g.translate(bx, by); g.scale(schedScale * breath, schedScale * breath); g.translate(-bx, -by);
+        g.shadowColor = "rgba(15,23,42,0.5)"; g.shadowBlur = 6; g.shadowOffsetY = 3;
+        g.fillStyle = "#FFFFFF"; g.beginPath(); g.roundRect(bx - 19, by - 34, 38, 30, 5); g.fill();
+        g.shadowColor = "transparent"; g.shadowBlur = 0; g.shadowOffsetY = 0;
+        g.fillStyle = "#6B21A8"; g.fillRect(bx - 19, by - 34, 38, 9);
+        g.fillStyle = "#FFFFFF"; g.fillRect(bx - 11, by - 39, 4, 9); g.fillRect(bx + 7, by - 39, 4, 9);
+        g.fillStyle = "#6B21A8";
+        for (let r2 = 0; r2 < 2; r2++) for (let c2 = 0; c2 < 3; c2++) g.fillRect(bx - 13 + c2 * 10, by - 21 + r2 * 9, 6, 5);
+        g.shadowColor = "rgba(15,23,42,0.6)"; g.shadowBlur = 4; g.shadowOffsetY = 2;
+        g.fillStyle = "#FFFFFF"; g.font = "900 14px Inter, sans-serif"; g.textAlign = "center";
+        g.fillText("SCHEDULE", bx, by + 24);
+        g.restore();
+        // live beeping indicator dot (top-right of the orb), flashes ~every 1.2s
+        {
+          const pulse = Math.pow(0.5 + 0.5 * Math.sin(t * (2 * Math.PI / 1.2)), 2);
+          const dx = bx + br * 0.72, dy = by - br * 0.72, dr = 7 + 3 * pulse;
+          g.save();
+          g.shadowColor = `rgba(253,224,71,${0.5 + 0.5 * pulse})`; g.shadowBlur = (6 + 16 * pulse) * 2;
+          g.fillStyle = pulse > 0.35 ? "#FDE047" : "#34D399";
+          g.beginPath(); g.arc(dx, dy, dr, 0, 7); g.fill();
+          g.restore();
+          g.strokeStyle = "#FFFFFF"; g.lineWidth = 2; g.beginPath(); g.arc(dx, dy, dr, 0, 7); g.stroke();
+        }
+        g.globalAlpha = 1;
+        ledTex.needsUpdate = true;
+      }
+
+      // Pin the HTML button to the bottom-centre of the 3D screen
+      function updateStageBtn() {
+        const wrap = $("stageBtnWrap");
+        if (!wrap) return;
+        if (state.viewMode !== "INTERIOR") { wrap.style.display = "none"; return; }
+        const v = stageBtnPos.clone().project(camera);
+        if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) { wrap.style.display = "none"; return; }
+        const sc = Math.max(0.55, Math.min(1.5, 34 / camera.position.distanceTo(stageBtnPos)));
+        wrap.style.display = "block";
+        wrap.style.transform = `translate(${(v.x * 0.5 + 0.5) * innerWidth}px,${(-v.y * 0.5 + 0.5) * innerHeight}px) translate(-50%,-50%) scale(${sc})`;
+      }
+
+      // ---------- Booked dates & timings modal ----------
+      function renderBookedList() {
+        const monthSel = $("bkMonth");
+        let list = state.bookings.filter((b) => b.status === "CONFIRMED").sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
+        if (bkMode === "up") list = list.filter((b) => b.date >= todayStr);
+        const months = [...new Set(list.map((b) => b.date.slice(0, 7)))];
+        const cur = monthSel.value;
+        monthSel.innerHTML = '<option value="">All months</option>' + months.map((m) => {
+          const [y, mo] = m.split("-").map(Number);
+          return `<option value="${m}">${new Date(y, mo - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" })}</option>`;
+        }).join("");
+        monthSel.value = months.includes(cur) ? cur : "";
+        if (monthSel.value) list = list.filter((b) => b.date.startsWith(monthSel.value));
+        $("bkUp").className = "px-3 py-1.5 rounded-full text-[11px] font-extrabold " + (bkMode === "up" ? "bg-emerald-600 text-white shadow-sm" : "text-slate-600");
+        $("bkAll").className = "px-3 py-1.5 rounded-full text-[11px] font-extrabold " + (bkMode === "all" ? "bg-emerald-600 text-white shadow-sm" : "text-slate-600");
+        $("bookedList").innerHTML = list.length ? list.map((b) => `
+          <div class="rounded-2xl p-3.5 bk-glass bk-card">
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-sm font-black text-slate-950">${formatFullDate(b.date)}</div>
+              <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-300">+${BUFFER_MINS}-min buffer</span>
+            </div>
+            <div class="mt-1 text-xs font-bold text-emerald-800">${formatTime12h(b.startTime)} – ${formatTime12h(b.endTime)}</div>
+            <div class="mt-1.5 text-xs font-semibold text-slate-950"><span class="px-1.5 py-0.5 rounded-md bg-purple-100 text-purple-800 font-extrabold mr-1.5">${escapeHTML(b.department)}</span>${escapeHTML(b.title)}</div>
+            <div class="mt-2.5 flex gap-2">
+              <button type="button" onclick="window.viewBookingIn3D('${escapeHTML(b.id)}')" class="flex-1 min-h-[38px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold active:scale-95 transition">View Seat</button>
+              <button type="button" onclick="window.openReceiptFromList('${escapeHTML(b.id)}')" class="min-h-[38px] px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-amber-200 text-[11px] font-extrabold active:scale-95 transition">Receipt</button>
+            </div>
+          </div>`).join("") : `
+          <div class="py-10 text-center">
+            <div class="text-4xl">&#128197;</div>
+            <div class="mt-2 text-sm font-black text-slate-900">No bookings ${bkMode === "up" ? "coming up" : "yet"}</div>
+            <div class="text-xs text-slate-500 mt-1">The hall is wide open. Pick a green seat to book it.</div>
+          </div>`;
+      }
+      let bkOpen = false, screenGlow = null, fxScreenGlow = 0, scheduleBtnHitbox = null, schedHover = false, schedScale = 1;
+      let stageScreenGroup = null, scrHome = null, scrAnim = null, scrParts = [], scrBack = [], dimPlane = null, dimTarget = 0, frontD = 14;
+      let ledScreenMesh = null, ledFade = 1, backVis = 1, panelOp = 0, panelW = 0, panelH = 0;
+
+      // Where the screen ends up: directly in front of the (fixed) camera, stretched to a readable panel
+      function frontTarget() {
+        const r = renderer.domElement.getBoundingClientRect(), vw = r.width, vh = r.height;
+        const mobile = vw < 640;
+        frontD = 14;
+        const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+        const ppu = (vh / 2) / (frontD * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))); // px per world unit at that depth
+        const W = Math.round(vw * (mobile ? 0.86 : 0.75));
+        const H = Math.round(Math.max(240, mobile ? Math.min(vh * 0.74, W * 1.7) : Math.min(vh * 0.74, W / 1.6)));
+        panelW = W; panelH = H;
+        const p = $("bkPanel"); p.style.width = W + "px"; p.style.height = H + "px"; p.classList.toggle("wide", W >= 700);
+        return { p: camera.position.clone().add(dir.multiplyScalar(frontD)), q: camera.quaternion.clone(), s: new THREE.Vector3(W / (23.8 * ppu), H / (6.9 * ppu), 1) };
+      }
+
+      // Glide the whole stage-screen assembly between its wall spot and a spot right in front of the (fixed) camera
+      function glideScreen(toFront, dur, easeOut, done) {
+        const g = stageScreenGroup;
+        let p1, q1, s1;
+        if (toFront) { const f = frontTarget(); p1 = f.p; q1 = f.q; s1 = f.s; }
+        else { p1 = scrHome.p; q1 = scrHome.q; s1 = scrHome.s; }
+        scrAnim = { t0: performance.now(), dur, out: easeOut, front: toFront, op0: panelOp, led0: ledFade, back0: backVis, p0: g.position.clone(), q0: g.quaternion.clone(), s0: g.scale.clone(), p1, q1, s1, done };
+      }
+
+      function applyScreenFx() {
+        const p = $("bkPanel");
+        p.style.opacity = panelOp.toFixed(3);
+        p.style.pointerEvents = bkOpen && panelOp > 0.6 ? "auto" : "none";
+        for (let i = 0; i < scrBack.length; i++) { const m = scrBack[i]; m.material.opacity = backVis; m.visible = backVis > 0.01; }
+      }
+
+      // Pin the schedule UI to the projected bounds of the LED plane (inner screen), every frame
+      const _sv = new THREE.Vector3();
+      function syncScheduleToScreen() {
+        if (!ledScreenMesh || !panelW) return;
+        stageScreenGroup.updateMatrixWorld(true); camera.updateMatrixWorld();
+        const r = renderer.domElement.getBoundingClientRect();
+        let L = 1e9, T = 1e9, R = -1e9, B = -1e9;
+        [[-11.9, 3.45], [11.9, 3.45], [11.9, -3.45], [-11.9, -3.45]].forEach((c) => {
+          _sv.set(c[0], c[1], 0); ledScreenMesh.localToWorld(_sv); _sv.project(camera);
+          const x = (_sv.x * 0.5 + 0.5) * r.width + r.left, y = (-_sv.y * 0.5 + 0.5) * r.height + r.top;
+          L = Math.min(L, x); R = Math.max(R, x); T = Math.min(T, y); B = Math.max(B, y);
+        });
+        // same box as left/top/width/height, applied as a transform so the list never re-flows mid-flight
+        $("bkPanel").style.transform = `translate3d(${L.toFixed(2)}px,${T.toFixed(2)}px,0) scale(${((R - L) / panelW).toFixed(4)},${((B - T) / panelH).toFixed(4)})`;
+      }
+
+      function openBooked() {
+        if (bkOpen || state.viewMode !== "INTERIOR" || !stageScreenGroup) return;
+        bkOpen = true;
+        renderBookedList();
+        $("bookedList").scrollTop = 0;
+        fxScreenGlow = 1;
+        controls.enabled = false; tw = null; hoverSeat(null);
+        const m = $("bookedModal"); m.style.pointerEvents = ""; m.classList.remove("hidden");
+        // hide the whole HUD (Book Hall dock, top bar, camera pills) before the screen glides forward
+        const hudB = $("auditoriumHud"); hudB.classList.remove("hud-in"); hudB.classList.add("hud-hidden");
+        glideScreen(true, 650, true); // schedule UI fades in during the flight (no waiting for it to land)
+        // translucent dark veil just behind the gliding screen
+        if (!dimPlane) {
+          dimPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0, depthWrite: false }));
+          dimPlane.visible = false; scene.add(dimPlane);
+        }
+        const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+        const dd = frontD + 1, vh = 2 * dd * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        dimPlane.position.copy(camera.position).add(dir.multiplyScalar(dd));
+        dimPlane.quaternion.copy(camera.quaternion);
+        dimPlane.scale.set(vh * camera.aspect * 1.3, vh * 1.3, 1);
+        dimTarget = 0.62;
+      }
+      function closeBooked() {
+        if (!bkOpen) return;
+        bkOpen = false; fxScreenGlow = 0; dimTarget = 0;
+        const m = $("bookedModal"); m.style.pointerEvents = "none";
+        // fade the HUD (Book Hall dock etc.) back in as the screen glides home
+        $("auditoriumHud").classList.remove("hud-hidden");
+        // fade + glide home together; the screen's live LED content comes back as it docks
+        glideScreen(false, 620, false, () => {
+          if (bkOpen) return;
+          m.classList.add("hidden");
+          controls.enabled = true;
+        });
+      }
+      window.openReceiptFromList = function (id) { closeBooked(); window.openReceiptById(id); };
+      window.viewBookingIn3D = function (id) {
+        const b = state.bookings.find((x) => x.id === id);
+        if (!b) return;
+        closeBooked();
+        const newMonth = b.date.slice(0, 7) !== `${state.calYear}-${String(state.calMonth + 1).padStart(2, "0")}`;
+        selectDate(b.date, false);
+        if (newMonth) rebuildCenterCalendarSeats(true);
+        setTimeout(() => glideToSeat(b.date), 700);
+      };
+
+      // =========================================================================
+      // BIND MOBILE & DESKTOP EVENTS
+      // =========================================================================
+      function bindUIEvents() {
+      document.getElementById("entranceDoorPortalBtn").addEventListener("click", () => {
+        enterAuditoriumThroughDoors();
+      });
+      document.getElementById("btnBackToCampus").addEventListener("click", () => {
+        returnToCampusEntrance();
+      });
+    
+      const fileInput = document.getElementById("campusPhotoFileInput");
+      if (fileInput) {
+        fileInput.addEventListener("change", (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const dataUrl = ev.target.result;
+            const imgEl = document.getElementById("campusEntranceImg");
+            const fallbackEl = document.getElementById("campusModernFallback");
+            imgEl.src = dataUrl;
+            imgEl.style.display = "block";
+            fallbackEl.classList.add("hidden");
+            try {
+              localStorage.setItem(CAMPUS_PHOTO_KEY, dataUrl);
+            } catch (err) {
+              console.warn(err);
+            }
+            showToast("SIET entrance photo loaded!", "success");
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+    
+      document.getElementById("btnPrevMonth").addEventListener("click", () => changeMonth(-1));
+      document.getElementById("btnNextMonth").addEventListener("click", () => changeMonth(1));
+      $("btnOpenBookDrawer").addEventListener(
+        "click",
+        (e) => {
+          const todayISO = getTodayISO();
+          if (state.selectedDate && state.selectedDate < todayISO) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const msg = "You can't book a past date. Please select today or a future date.";
+            if (typeof showToast === "function") {
+              showToast(msg, "error");
+            } else {
+              window.alert(msg);
+            }
+          }
+        },
+        true
+      );
+      const resetCam = () => setView("overview");
+      document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
+      $("btnSync").addEventListener("click", () => syncRemote(false));
+      ["chkProjector", "chkSound", "chkAc", "chkMics"].forEach((id) => $(id).addEventListener("change", applyEquipmentFx));
+      ["inpEventDate", "inpStartTime", "inpEndTime"].forEach((id) => $(id).addEventListener("change", renderTimeline));
+      $("btnOpenBookDrawer").addEventListener("click", () => setTimeout(() => { renderTimeline(); applyEquipmentFx(); }, 0));
+      $("rcptCancelBtn").addEventListener("click", cancelBooking);
+      $("btnBookedHud").addEventListener("click", openBooked);
+      $("closeBookedModal").addEventListener("click", () => closeBooked());
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeBooked(); });
+      $("bookedModal").addEventListener("click", (e) => { if (e.target.id === "bookedModal") closeBooked(); });
+      $("bkUp").addEventListener("click", () => { bkMode = "up"; renderBookedList(); });
+      $("bkAll").addEventListener("click", () => { bkMode = "all"; renderBookedList(); });
+      $("bkMonth").addEventListener("change", renderBookedList);
+      document.getElementById("btnResetCamera").addEventListener("click", resetCam);
+      document.getElementById("btnMobileResetView").addEventListener("click", resetCam);
+    
+      const drawer = document.getElementById("bookingDrawer");
+      document.getElementById("btnOpenBookDrawer").addEventListener("click", () => {
+        document.getElementById("inpEventDate").value = state.selectedDate;
+        document.getElementById("drawerErrorBox").classList.add("hidden");
+      
+        const existingList = document.getElementById("drawerExistingList");
+        const onDate = state.bookings.filter((b) => b.date === state.selectedDate && b.status === "PENDING");
+        if (onDate.length > 0) {
+          existingList.innerHTML =
+            `<div class="font-extrabold text-amber-300 mb-1">Scheduled on ${formatFullDate(state.selectedDate)}:</div>` +
+            onDate
+              .map(
+                (b) =>
+                  `<div class="flex items-center justify-between text-slate-300">
+                    <span>&bull; <strong class="text-white">${escapeHTML(b.department)}</strong>: ${escapeHTML(b.title)} (${formatTime12h(b.startTime)}–${formatTime12h(b.endTime)})</span>
+                    <button type="button" onclick="window.openReceiptById('${escapeHTML(b.id)}')" class="text-amber-400 font-bold underline ml-2">Receipt</button>
+                  </div>`
+              )
+              .join("");
+          existingList.classList.remove("hidden");
+        } else {
+          existingList.classList.add("hidden");
+        }
+      
+        drawer.classList.remove("hidden");
+      });
+    
+      const closeDrawer = () => drawer.classList.add("hidden");
+      document.getElementById("closeDrawerBtn").addEventListener("click", closeDrawer);
+      document.getElementById("cancelDrawerBtn").addEventListener("click", closeDrawer);
+    
+      document.getElementById("bookingForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById("drawerErrorBox");
+        errBox.classList.add("hidden");
+      
+        const email = document.getElementById("inpCoordEmail").value.trim();
+        const password = document.getElementById("inpDeptPin").value;
+        const title = document.getElementById("inpEventTitle").value.trim();
+        const department = document.getElementById("inpDept").value;
+        const coordinatorName = document.getElementById("inpCoordName").value.trim();
+        const coordinatorPhone = document.getElementById("inpCoordPhone").value.trim();
+        const attendees = Number(document.getElementById("inpAttendees").value) || 250;
+        const date = document.getElementById("inpEventDate").value;
+        const startTime = document.getElementById("inpStartTime").value;
+        const endTime = document.getElementById("inpEndTime").value;
+      
+        if (timeToMins(endTime) <= timeToMins(startTime)) {
+          errBox.textContent = "End time must be after start time.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+      
+        const auth = await verifyRegistrationCredentials(email, password);
+        if (!auth.ok) {
+          errBox.textContent = auth.message;
+          errBox.classList.remove("hidden");
+          return;
+        }
+      
+        const conflict = findTimeConflict(date, startTime, endTime);
+        if (conflict) {
+          errBox.textContent = `Conflict: Hall already booked by ${conflict.department} (${formatTime12h(conflict.startTime)} – ${formatTime12h(conflict.endTime)}) including 30-min cleanup buffer.`;
+          errBox.classList.remove("hidden");
+          return;
+        }
+      
+        const facilities = [];
+        if (document.getElementById("chkProjector").checked) facilities.push("4K Projector");
+        if (document.getElementById("chkSound").checked) facilities.push("Dolby Sound");
+        if (document.getElementById("chkAc").checked) facilities.push("Central AC");
+        if (document.getElementById("chkMics").checked) facilities.push("Cordless Mics");
+      
+        const newBooking = {
+          id: "SIET-" + String(Date.now()).slice(-4),
+          title,
+          department,
+          coordinatorName,
+          coordinatorEmail: email,
+          coordinatorPhone,
+          attendees,
+          date,
+          startTime,
+          endTime,
+          facilities,
+          status: "PENDING",
+        };
+      
+        if (APPS_SCRIPT_URL) {
+          setBusy(true);
+          try {
+            const res = await fetch(APPS_SCRIPT_URL, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({
+                action: "create",
+                coordinator_email: email,
+                auth_pin: password,
+                event_title: title,
+                department,
+                coordinator_name: coordinatorName,
+                coordinator_phone: coordinatorPhone,
+                attendees,
+                event_date: date,
+                start_time: startTime,
+                end_time: endTime,
+                equipment: facilities,
+              }),
+            });
+            const data = await res.json();
+            if (data.status !== "ok") {
+              errBox.textContent = data.message || "Authorization or slot conflict error.";
+              errBox.classList.remove("hidden");
+              return;
+            }
+            if (data.id) newBooking.id = data.id;
+          } catch (networkErr) {
+            console.warn("Google Apps Script sync fallback:", networkErr);
+            showToast("Offline: saved locally only", "error");
+          } finally { setBusy(false); }
+        }
+      
+        state.bookings.push(newBooking);
+
+const saved = await saveBookings(state.bookings);
+
+if (!saved) {
+    state.bookings.pop();
+
+    errBox.textContent = "Booking could not be saved. Please try again.";
+    errBox.classList.remove("hidden");
+    return;
+}
+
+await notifyAdminOfBooking(newBooking);
+
+        selectDate(date);
+        closeDrawer();
+        showToast(`Booking PENDING for ${department} on ${formatFullDate(date)}!`, "success");
+        openReceipt(newBooking); celebrate();
+      });
+    
+      const rcptModal = document.getElementById("receiptModal");
+      const closeRcpt = () => rcptModal.classList.add("hidden");
+      document.getElementById("closeReceiptModal").addEventListener("click", closeRcpt);
+      document.getElementById("rcptDoneBtn").addEventListener("click", closeRcpt);
+      document.getElementById("rcptPrintBtn").addEventListener("click", () => window.print());
+    }
+
+      window.onload = async function () {
+        try {
+          const savedPhoto = localStorage.getItem(CAMPUS_PHOTO_KEY);
+          if (savedPhoto) {
+            const imgEl = document.getElementById("campusEntranceImg");
+            imgEl.src = savedPhoto;
+            imgEl.style.display = "block";
+          }
+        } catch (err) {
+          console.warn(err);
+        }
+
+        state.bookings = await loadBookings();
+        initLogo();
+        populateTimeSelects();
+        initThreeJS();
+        bindUIEvents();
+        syncDockAndStage();
+        animate();
+        syncRemote(true);
+      };
+    })();
+  </script>
+</body>
+</html>
