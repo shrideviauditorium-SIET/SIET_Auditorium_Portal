@@ -420,6 +420,18 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
 
             self.send_error(405, "POST not allowed for this path")
 
+        # Inside /api/bookings/notify-admin (after existing check):
+            self._send_json(200, {"ok": True, "booking": existing})
+            return
+            
+            # Inside /api/bookings/confirm (after matched = _get_booking(booking_id)):
+            self._send_json(200, {"ok": True, "booking": matched})
+            return
+            
+            # Inside /api/bookings/decision (after matched = _get_booking(booking_id)):
+            self._send_json(200, {"ok": True, "booking": matched})
+            return
+
         except Exception as exc:
             print(f"[MONGODB POST ERROR] {exc}")
             self._send_json(500, {
