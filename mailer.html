@@ -1,0 +1,108 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIET Email Redirect</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 500px;
+            margin: 60px auto;
+            padding: 20px;
+            text-align: center;
+            background: #f5f6fa;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 3px 15px rgba(0,0,0,0.08);
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+    <h2>📧 SIET Email</h2>
+    <p>Automatic email redirection with pre-filled content.</p>
+
+    <button onclick="openEmail()">
+        Open Email Compose
+    </button>
+</div>
+
+<script>
+const bookingDetails = JSON.parse(
+    sessionStorage.getItem("bookingDetails") || "{}"
+);
+
+function openEmail() {
+
+    const recipient = "shridevi.auditorium@shrideviengineering.org";
+
+    const subject =
+        `SIET Auditorium Booking Request - ${bookingDetails.inpEventTitle}`;
+
+    const body = `Dear SIET Administrator,
+
+A new auditorium booking request has been submitted.
+
+Booking Details:
+-------------------------
+Event: ${bookingDetails.inpEventTitle}
+Department: ${bookingDetails.inpDept}
+Coordinator: ${bookingDetails.inpCoordName} - ${bookingDetails.inpCoordPhone}
+Date: ${bookingDetails.inpEventDate}
+Time: ${bookingDetails.inpStartTime} - ${bookingDetails.inpEndTime}
+
+Status: PENDING
+
+Please review the booking request.
+
+Regards
+Thank you.`;
+
+    const gmailURL =
+        "https://mail.google.com/mail/?view=cm&fs=1" +
+        "&to=" + encodeURIComponent(recipient) +
+        "&su=" + encodeURIComponent(subject) +
+        "&body=" + encodeURIComponent(body);
+
+    const mailtoURL =
+        "mailto:" + recipient +
+        "?subject=" + encodeURIComponent(subject) +
+        "&body=" + encodeURIComponent(body);
+
+    const isMobile =
+        /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+    if (isMobile) {
+        window.location.href = mailtoURL;
+    } else {
+        window.open(gmailURL, "_blank");
+    }
+}
+</script>
+
+</body>
+</html>
