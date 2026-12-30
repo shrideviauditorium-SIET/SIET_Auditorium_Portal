@@ -159,6 +159,16 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
+            print("MongoDB booking write completed")
+            
+            print(
+                "Total bookings:",
+                bookings_collection.count_documents({})
+            )
+            
+            print("Booking IDs:", list(
+                bookings_collection.find({}, {"_id": 0, "id": 1})
+            ))
     
         except (BrokenPipeError, ConnectionResetError):
             print("Client disconnected before receiving response.")
