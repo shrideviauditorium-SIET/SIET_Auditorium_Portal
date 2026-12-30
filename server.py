@@ -1,4 +1,5 @@
 import json
+import os
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -431,10 +432,10 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
 
 def main():
 
-    port = 8000
+    port = int(os.environ.get("PORT", 10000))
 
     server = ThreadingHTTPServer(
-        ("localhost", port),
+        ("0.0.0.0", port),
         AuditoriumHandler
     )
 
