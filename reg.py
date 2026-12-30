@@ -8,9 +8,11 @@ from database import db
 with st.spinner("Connecting..."):
     try:
         db.command("ping")
-        st.write("MongoDB Atlas: Connected")
+        #MongoDB Atlas Connection Test
+        st.write("Connected")
     except Exception as exc:
-        st.write(f"MongoDB Atlas: Disconnected ({exc})")
+        #st.write(f"MongoDB Atlas: Disconnected ({exc}")
+        st.write("Connection Failed!")
 
 bookings_collection = db["bookings"]
 
