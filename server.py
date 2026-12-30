@@ -150,22 +150,19 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
-    def _send_json(self, status_code: int, payload):
-        raw = json.dumps(
-            payload,
-            ensure_ascii=False,
-            default=str
-        ).encode("utf-8")
-
-        self.send_response(status_code)
-        self.send_header(
-            "Content-Type",
-            "application/json; charset=utf-8"
-        )
-        self.send_header("Content-Length", str(len(raw)))
-        self.end_headers()
-        self.wfile.write(raw)
-
+    def _send_json(self, status, data):
+        raw = json.dumps(data).encode("utf-8")
+    
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+    
+        except (BrokenPipeError, ConnectionResetError):
+            print("Client disconnected before receiving response.")
+            
     def _read_json_body(self):
         try:
             content_length = int(
