@@ -192,6 +192,8 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
 
         parsed_path = urlparse(self.path).path
 
+        if parsed_path=="/":
+            self.path="/SIET_Auditorium_Portal.html"
         try:
             if parsed_path == "/booking.json":
                 self._send_json(
